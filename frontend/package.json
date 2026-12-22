@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\" \"../custom-extensions/*.test.mjs\"",
     "typecheck": "tsc --noEmit",
     "screenshot": "node screenshot.mjs",
     "deploy": "node build.mjs && node ../scripts/deploy.mjs"
