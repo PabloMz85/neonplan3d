@@ -12,39 +12,48 @@ export type Tris = Float32Array | number[];
 
 // ------------------------------------------------------------------ readers
 
-export function readObj(text: string): number[] {
+export function readObj(text: string, triangleLimit = Infinity): number[] {
   const v: number[][] = [];
   const out: number[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    const t = line.trim();
-    if (t.startsWith("v ")) {
-      const [, x, y, z] = t.split(/\s+/);
-      v.push([+x, +y, +z]);
-    } else if (t.startsWith("f ")) {
-      const idx = t
-        .split(/\s+/)
-        .slice(1)
-        .map((s) => {
-          const i = parseInt(s.split("/")[0], 10);
-          return i < 0 ? v.length + i : i - 1;
-        });
-      for (let k = 1; k + 1 < idx.length; k++) for (const i of [idx[0], idx[k], idx[k + 1]]) out.push(...(v[i] ?? [0, 0, 0]));
+  for (const line of text.replace(/\\\r?\n/g, "").split(/\r?\n/)) {
+    const t = line.split("#", 1)[0].trim();
+    if (/^v\s/.test(t)) {
+      if (v.length >= triangleLimit * 8) throw new Error("obj_geometry");
+      const xyz = t.split(/\s+/, 4).slice(1).map(Number);
+      if (xyz.length !== 3 || !xyz.every(Number.isFinite)) throw new Error("obj_geometry");
+      v.push(xyz);
+    } else if (/^f\s/.test(t)) {
+      const face = t.split(/\s+/).slice(1);
+      if (face.length < 3) throw new Error("obj_geometry");
+      if (out.length / 9 + face.length - 2 > triangleLimit) throw new Error("mesh_triangle_limit");
+      const idx = face.map((s) => {
+        const index = Number(s.split("/", 1)[0]);
+        const vertex = index < 0 ? v.length + index : index - 1;
+        if (!Number.isInteger(vertex) || vertex < 0 || vertex >= v.length) throw new Error("obj_geometry");
+        return vertex;
+      });
+      for (let k = 1; k + 1 < idx.length; k++) for (const i of [idx[0], idx[k], idx[k + 1]]) out.push(...v[i]);
     }
   }
   return out;
 }
 
-export function readStl(b: Uint8Array): number[] {
+export function readStl(b: Uint8Array, triangleLimit = Infinity): number[] {
   const head = new TextDecoder().decode(b.subarray(0, Math.min(b.length, 512)));
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const binaryCount = b.length >= 84 ? dv.getUint32(80, true) : 0;
   // an ASCII STL starts with "solid" and has no matching binary size
-  if (head.trimStart().startsWith("solid") && b.length !== 84 + binaryCount * 50) {
+  if (/^solid\b/i.test(head.trimStart()) && b.length !== 84 + binaryCount * 50) {
     const out: number[] = [];
     const text = new TextDecoder().decode(b);
-    for (const m of text.matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) out.push(+m[1], +m[2], +m[3]);
+    for (const m of text.matchAll(/\bvertex\s+(\S+)\s+(\S+)\s+(\S+)/gi)) {
+      if (out.length >= triangleLimit * 9) throw new Error("mesh_triangle_limit");
+      out.push(+m[1], +m[2], +m[3]);
+    }
     return out;
   }
+  if (binaryCount > triangleLimit) throw new Error("mesh_triangle_limit");
+  if (b.length < 84 || b.length < 84 + binaryCount * 50) throw new Error("stl_geometry");
   const out: number[] = [];
   for (let i = 0; i < binaryCount; i++) {
     const o = 84 + i * 50 + 12;
@@ -77,29 +86,36 @@ interface Gltf {
   scenes?: { nodes?: number[] }[];
   nodes?: { mesh?: number; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }[];
   meshes?: { primitives: { attributes: { POSITION?: number }; indices?: number; mode?: number }[] }[];
-  accessors?: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string }[];
+  accessors?: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string; normalized?: boolean; sparse?: unknown }[];
   bufferViews?: { buffer: number; byteOffset?: number; byteLength: number; byteStride?: number }[];
   buffers?: { uri?: string; byteLength: number }[];
+  extensionsRequired?: string[];
 }
 
+export const GLB_MAGIC = 0x46546c67;
+
 /** glTF 2.0: a .glb, or a .gltf whose buffers are embedded (data: URIs). */
-export function readGltf(bytes: Uint8Array): number[] {
+export function readGltf(bytes: Uint8Array, triangleLimit = Infinity): number[] {
   let json: Gltf;
   let bin: Uint8Array | null = null;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.length > 12 && dv.getUint32(0, true) === 0x46546c67) {
+  if (bytes.length >= 12 && dv.getUint32(0, true) === GLB_MAGIC) {
     // GLB: a JSON chunk, then a binary chunk
+    if (dv.getUint32(4, true) !== 2 || dv.getUint32(8, true) !== bytes.length) throw new Error("gltf_geometry");
     let p = 12;
     json = {};
     while (p + 8 <= bytes.length) {
       const len = dv.getUint32(p, true);
       const type = dv.getUint32(p + 4, true);
+      if (p + 8 + len > bytes.length) throw new Error("gltf_geometry");
       const chunk = bytes.subarray(p + 8, p + 8 + len);
       if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(chunk));
       else if (type === 0x004e4942) bin = chunk;
       p += 8 + len;
     }
+    if (p !== bytes.length) throw new Error("gltf_geometry");
   } else json = JSON.parse(new TextDecoder().decode(bytes));
+  if (json.extensionsRequired?.some((ext) => ["KHR_draco_mesh_compression", "EXT_meshopt_compression"].includes(ext))) throw new Error("gltf_compressed");
   const buffers = (json.buffers ?? []).map((b, i) => {
     if (i === 0 && bin) return bin;
     const m = b.uri?.match(/^data:[^;]*;base64,(.*)$/);
@@ -109,45 +125,73 @@ export function readGltf(bytes: Uint8Array): number[] {
     for (let k = 0; k < raw.length; k++) out[k] = raw.charCodeAt(k);
     return out;
   });
-  const read = (ai: number): number[] => {
-    const a = json.accessors![ai];
-    const bv = json.bufferViews![a.bufferView ?? 0];
-    const buf = buffers[bv.buffer];
-    const comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type] ?? 1;
-    const size = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }[a.componentType] ?? 4;
+  const read = (ai: number, position: boolean) => {
+    const a = json.accessors?.[ai];
+    if (!a || a.sparse || !Number.isSafeInteger(a.count) || a.count < 1) throw new Error("gltf_geometry");
+    const bv = a.bufferView === undefined ? undefined : json.bufferViews?.[a.bufferView];
+    const buf = bv ? buffers[bv.buffer] : undefined;
+    const comps = position ? 3 : 1;
+    const size = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }[a.componentType];
+    if (!bv || !buf || !size || (position ? a.type !== "VEC3" : a.type !== "SCALAR" || a.normalized || ![5121, 5123, 5125].includes(a.componentType))) throw new Error("gltf_geometry");
     const stride = bv.byteStride || comps * size;
-    const base = buf.byteOffset + (bv.byteOffset ?? 0) + (a.byteOffset ?? 0);
-    const view = new DataView(buf.buffer);
-    const out: number[] = [];
-    for (let i = 0; i < a.count; i++)
-      for (let c = 0; c < comps; c++) {
-        const o = base + i * stride + c * size;
-        out.push(
-          a.componentType === 5126 ? view.getFloat32(o, true) : a.componentType === 5125 ? view.getUint32(o, true) : a.componentType === 5123 ? view.getUint16(o, true) : a.componentType === 5121 ? view.getUint8(o) : a.componentType === 5122 ? view.getInt16(o, true) : view.getInt8(o),
-        );
+    const from = bv.byteOffset ?? 0;
+    const offset = a.byteOffset ?? 0;
+    const end = offset + (a.count - 1) * stride + comps * size;
+    if (![from, offset, bv.byteLength, stride].every((n) => Number.isSafeInteger(n) && n >= 0) ||
+        stride < comps * size || end > bv.byteLength || from + bv.byteLength > buf.byteLength) throw new Error("gltf_geometry");
+    const view = new DataView(buf.buffer, buf.byteOffset + from, bv.byteLength);
+    const get = (index: number, component = 0) => {
+      if (!Number.isInteger(index) || index < 0 || index >= a.count) throw new Error("gltf_geometry");
+      const at = offset + index * stride + component * size;
+      switch (a.componentType) {
+        case 5120: return a.normalized ? Math.max(-1, view.getInt8(at) / 127) : view.getInt8(at);
+        case 5121: return a.normalized ? view.getUint8(at) / 255 : view.getUint8(at);
+        case 5122: return a.normalized ? Math.max(-1, view.getInt16(at, true) / 32767) : view.getInt16(at, true);
+        case 5123: return a.normalized ? view.getUint16(at, true) / 65535 : view.getUint16(at, true);
+        case 5125: return view.getUint32(at, true);
+        default: return view.getFloat32(at, true);
       }
-    return out;
+    };
+    return { count: a.count, get };
   };
   const out: number[] = [];
-  const walk = (ni: number, parent: M4) => {
-    const n = json.nodes![ni];
+  const seen = new Set<number>();
+  const walk = (ni: number, parent: M4, depth: number) => {
+    const n = json.nodes?.[ni];
+    if (!n || seen.has(ni) || depth > 128) throw new Error("gltf_geometry");
+    seen.add(ni);
     const m = mul(parent, n.matrix?.length === 16 ? n.matrix : trs(n));
+    const flip = m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]) < 0;
     if (n.mesh !== undefined)
-      for (const prim of json.meshes![n.mesh].primitives) {
-        if ((prim.mode ?? 4) !== 4 || prim.attributes.POSITION === undefined) continue;
-        const pos = read(prim.attributes.POSITION);
-        const idx = prim.indices !== undefined ? read(prim.indices) : [...Array(pos.length / 3).keys()];
-        for (const i of idx) {
-          const x = pos[i * 3];
-          const y = pos[i * 3 + 1];
-          const z = pos[i * 3 + 2];
-          out.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
+      for (const prim of json.meshes?.[n.mesh]?.primitives ?? []) {
+        const mode = prim.mode ?? 4;
+        if (![4, 5, 6].includes(mode) || prim.attributes.POSITION === undefined) continue;
+        const pos = read(prim.attributes.POSITION, true);
+        const idx = prim.indices !== undefined ? read(prim.indices, false) : null;
+        const count = idx?.count ?? pos.count;
+        if (mode === 4 && count % 3 !== 0) throw new Error("gltf_geometry");
+        const triangles = mode === 4 ? count / 3 : Math.max(0, count - 2);
+        if (out.length / 9 + triangles > triangleLimit) throw new Error("mesh_triangle_limit");
+        for (let triangle = 0; triangle < triangles; triangle++) {
+          const a = mode === 4 ? triangle * 3 : mode === 5 ? triangle : 0;
+          const b = mode === 4 ? a + 1 : triangle + 1;
+          const c = b + 1;
+          const reverse = flip !== (mode === 5 && triangle % 2 === 1);
+          for (const j of reverse ? [a, c, b] : [a, b, c]) {
+            const i = idx ? idx.get(j) : j;
+            const x = pos.get(i, 0);
+            const y = pos.get(i, 1);
+            const z = pos.get(i, 2);
+            out.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
+          }
         }
       }
-    for (const c of n.children ?? []) walk(c, m);
+    for (const c of n.children ?? []) walk(c, m, depth + 1);
   };
-  const roots = json.scenes?.[json.scene ?? 0]?.nodes ?? (json.nodes ?? []).map((_, i) => i);
-  for (const r of roots) walk(r, ident());
+  const nodes = json.nodes ?? [];
+  const children = new Set(nodes.flatMap((n) => n.children ?? []));
+  const roots = json.scenes?.[json.scene ?? 0]?.nodes ?? nodes.map((_, i) => i).filter((i) => !children.has(i));
+  for (const r of roots) walk(r, ident(), 0);
   return out;
 }
 

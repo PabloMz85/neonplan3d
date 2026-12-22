@@ -178,6 +178,8 @@ import { deleteDiagnostics, getDiagnostics, setDiagnostics, type DiagnosticsStat
 import { load3d } from "../load3d.ts";
 import "./library.ts";
 import { basicTypes, buildIndex, roomKindOf, shopText, type LibraryEntry, type Previews } from "../library-index.ts";
+import { customLibraryItem, customLibraryPack, MAX_CUSTOM_PLAN_ITEMS } from "../custom-library.ts";
+import { customModelFileLimit, customModelFormat, parseCustomModelFile } from "../custom-model-import.ts";
 import { getPreviews } from "../api.ts";
 import { EXTRA_SHAPES, packsVersion as libPacksVersion, type PackItem } from "../packs.ts";
 import type { WallMode } from "../viewer/viewer3d.ts";
@@ -452,6 +454,8 @@ export class Fp3dEditor extends LitElement {
     _cableId: { state: true },
     _expanded: { state: true },
     _notice: { state: true },
+    _customImportBusy: { state: true },
+    _customImportMessage: { state: true },
     _history: { state: true },
     _diag: { state: true },
     _diagView: { state: true },
@@ -621,6 +625,8 @@ export class Fp3dEditor extends LitElement {
   private declare _expanded: Set<string>;
   /** Short confirmation shown after an action (e.g. closed gaps). */
   private declare _notice: string | null;
+  private declare _customImportBusy: boolean;
+  private declare _customImportMessage: string | null;
   /** Restore points, loaded when the backup section is opened. */
   private declare _history: Snapshot[] | null;
   /** The opt-in reports: their status (null = not loaded, "error" = backend without them). */
@@ -827,6 +833,8 @@ export class Fp3dEditor extends LitElement {
     this._cableId = null;
     this._expanded = new Set();
     this._notice = null;
+    this._customImportBusy = false;
+    this._customImportMessage = null;
     this._history = null;
     this._diag = null;
     this._diagView = false;
@@ -1012,6 +1020,7 @@ export class Fp3dEditor extends LitElement {
     if (changed.has("_tool") && (this.houseTool || changed.get("_tool") === "roof" || changed.get("_tool") === "energy")) this.reframe3d = true;
     // another floor plan: its own undo, its first floor, nothing selected
     if (changed.has("planId") && changed.get("planId") !== undefined) {
+      this._customImportMessage = null;
       this.past = [];
       this.future = [];
       this._canUndo = false;
@@ -5489,7 +5498,11 @@ export class Fp3dEditor extends LitElement {
   private addFurniture(type: string, mirror = false): void {
     const floor = this.floor;
     if (!floor || !this.isAdmin) return;
-    const [w, d, h0] = furnitureSize(type);
+    const items = this._doc.settings.items;
+    const custom = customLibraryItem(type, items);
+    const newModel = custom && !items?.[custom.id] ? custom : undefined;
+    if (custom && (floor.furniture.length >= 1000 || (newModel && Object.keys(items ?? {}).length >= MAX_CUSTOM_PLAN_ITEMS))) return;
+    const [w, d, h0] = custom?.size ?? furnitureSize(type);
     // stairs reach up to the next floor
     const above = this._doc.floors.filter((f) => f.elevation > floor.elevation).sort((p, q) => p.elevation - q.elevation)[0];
     // … a pack's stairs too (the ones that open the floor above): they came 3.8 m tall whatever the storey (#1229)
@@ -5507,7 +5520,10 @@ export class Fp3dEditor extends LitElement {
       rotation = (a && c ? Math.abs(c[1] - a[1]) > Math.abs(c[0] - a[0]) : b.x1 - b.x0 > b.z1 - b.z0) ? 90 : 0;
     }
     const item: Furniture = { id: uid("furniture"), type, x: round(x), z: round(z), rotation, w, d, h, variant: null, ...(mirror ? { mirror: true } : {}) };
-    this.change((_, f) => f.furniture.push(item));
+    this.change((doc, f) => {
+      if (newModel) (doc.settings.items ??= {})[newModel.id] = structuredClone(newModel);
+      f.furniture.push(item);
+    });
     this.selectItem("furniture", item.id);
     // small items are easy to lose in a large plan: bring the new one into view
     this.showPoint(item.x, item.z);
@@ -12672,7 +12688,9 @@ export class Fp3dEditor extends LitElement {
         }
         const label = slot.name[lang.split("-")[0]] ?? slot.name.en ?? Object.values(slot.name)[0] ?? slot.id;
         return this.entitySelect(label, f.binds?.[slot.id] ?? null, undefined, this.entityOptions(filter), (v) => {
-          const next = { ...(f.binds ?? {}) };
+          const current = this.furnitureItem;
+          if (current?.id !== f.id) return;
+          const next = { ...(current.binds ?? {}) };
           if (v && v !== "none") next[slot.id] = v;
           else delete next[slot.id];
           this.updateFurniture({ binds: Object.keys(next).length ? next : null });
@@ -14249,7 +14267,9 @@ export class Fp3dEditor extends LitElement {
     const extra = hasFeature("fridge_smart") || hasFeature("household") ? ["fridge_smart"] : [];
     // a module's entries come first in their section; a tap on one runs the module
     const mods = this.hass ? moduleLibraryEntries(this.editorHost()) : [];
-    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${this.libPreviews?.items.length ?? 0}|${mods.map((m) => m.label + m.picture)}`;
+    const custom = customLibraryPack(this._doc.settings.items, this.t("lib_kind_mine"));
+    const catalog = custom.items.map(({ parts, ...item }) => [item.id, item.name, item.size, item.group, item.room, item.tags, item.family, item.variant, item.electric, item.light, hasLiveParts({ parts })]);
+    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${this.libPreviews?.items.length ?? 0}|${mods.map((m) => m.label + m.picture)}|${JSON.stringify(catalog)}`;
     if (this.libIndex?.key === key) return this.libIndex.entries;
     const own = mods.map((m): LibraryEntry => {
       // (the picture in the key: a piece built in a module's workshop gets a new picture with every change)
@@ -14257,7 +14277,7 @@ export class Fp3dEditor extends LitElement {
       return { type, key: type, label: m.label, search: `${m.label} ${m.note ?? ""} ${this.t(`lib_kind_${m.kind}` as I18nKey)}`, kind: m.kind as LibraryEntry["kind"], rooms: [], electric: false, light: false, outdoor: false, size: furnitureSize(m.picture), pack: null, packLabel: m.note ?? null, packRelease: 0, family: null, variant: null, pic: m.picture, run: m.onTap };
     });
     const entries = own.concat(buildIndex({
-      packs: this.packs ?? [],
+      packs: [...(this.packs ?? []), custom],
       basics: basicTypes(extra),
       language: lang,
       basicName: (t) => this.t(`furn_${t}` as I18nKey),
@@ -14272,12 +14292,65 @@ export class Fp3dEditor extends LitElement {
 
   /** A card's picture: drawn by the 3D bundle like the hover preview, smaller. */
   private libraryThumb = async (entry: LibraryEntry): Promise<string | null> => {
-    const mod = await load3d();
-    const [w, d, h] = entry.size;
-    // a piece the plan carries itself (built in a module's workshop) is drawn from the plan
-    mod.setPlanItems("editor", this._doc.settings.items);
-    return mod.furniturePreview({ type: entry.pic ?? entry.type, w, d, h, variant: null, lamp: LAMP_MODEL[entry.type] ?? null }, 96, this.packs ?? []);
+    return this.drawFurniturePreview(entry.pic ?? entry.type, 96, entry.size);
   };
+
+  private async drawFurniturePreview(type: string, pixels: number, size?: [number, number, number]): Promise<string> {
+    const mod = await load3d();
+    const items = this._doc.settings.items;
+    const custom = customLibraryItem(type, items);
+    const [w, d, h] = size ?? custom?.size ?? furnitureSize(type);
+    mod.setPlanItems("editor", items);
+    if (custom && !items?.[custom.id]) mod.setPlanItems("editor-preview", { [custom.id]: custom });
+    try {
+      return mod.furniturePreview({ type, w, d, h, variant: null, lamp: LAMP_MODEL[type] ?? null }, pixels, this.packs ?? []);
+    } finally {
+      mod.setPlanItems("editor-preview", null);
+    }
+  }
+
+  private async importCustomModel(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || this._customImportBusy || !this.isAdmin || !this.floor) return;
+    const planId = this.planId;
+    this._customImportMessage = null;
+    const format = customModelFormat(file.name);
+    if (!format) {
+      this._customImportMessage = this.t("model_import_format");
+      return;
+    }
+    if (file.size > customModelFileLimit(format)) {
+      this._customImportMessage = this.t(format === "json" ? "model_import_size" : "model_import_mesh_size");
+      return;
+    }
+    this._customImportBusy = true;
+    try {
+      const source = new Uint8Array(await file.arrayBuffer());
+      if (!this.isConnected || !this.isAdmin || this.planId !== planId || !this.floor) return;
+      const items = this._doc.settings.items;
+      if (Object.keys(items ?? {}).length >= MAX_CUSTOM_PLAN_ITEMS) {
+        this._customImportMessage = this.t("model_import_limit");
+        return;
+      }
+      const definition = parseCustomModelFile(file.name, source);
+      let id: string;
+      do { id = `pablomz.import.${uid("model")}`; } while (items?.[id]);
+      const model = { ...definition, id };
+      this.change((doc) => { (doc.settings.items ??= {})[id] = model; });
+      this._customImportMessage = this.t("model_import_added", { name: packItemName(model, this.hass?.language ?? "en") });
+    } catch (error) {
+      if (this.planId !== planId) return;
+      const code = error instanceof Error ? error.message : "JSON";
+      if (format === "json") this._customImportMessage = this.t("model_import_error", { field: code });
+      else if (code === "mesh_triangle_limit") this._customImportMessage = this.t("model_import_triangles");
+      else if (code === "gltf_compressed" || code === "gltf_external") this._customImportMessage = this.t("model_import_glb");
+      else this._customImportMessage = this.t("model_import_mesh_error");
+    } finally {
+      this._customImportBusy = false;
+    }
+  }
 
   private renderFurnitureLibrary() {
     const room = this.room;
@@ -14286,6 +14359,12 @@ export class Fp3dEditor extends LitElement {
     return html`<section>
       <h3>${this.t("furniture_add")}</h3>
       <p class="fp3d-sub">${room ? this.t("furniture_into", { room: room.name }) : this.t("furniture_pick_room")}</p>
+      ${this.isAdmin ? html`<div class="fp3d-actions">
+        <button class="fp3d-btn" ?disabled=${this._customImportBusy || !this.floor}
+          @click=${() => this.renderRoot.querySelector<HTMLInputElement>("#fp3d-custom-model-file")?.click()}>${this.t("model_import")}</button>
+        <input hidden id="fp3d-custom-model-file" type="file" accept=".json,.glb,.obj,.stl" @change=${this.importCustomModel} />
+      </div>
+      ${this._customImportMessage ? html`<p class="fp3d-sub" role="status">${this._customImportMessage}</p>` : nothing}` : nothing}
       <fp3d-library
         .entries=${this.libraryEntries(lang)}
         .language=${lang}
@@ -14314,9 +14393,7 @@ export class Fp3dEditor extends LitElement {
     const place = { left: Math.max(8, r.left - 196), top: Math.max(8, Math.min(window.innerHeight - 200, r.top + r.height / 2 - 95)) };
     this._preview = { type, url: null, ...place };
     try {
-      const mod = await load3d();
-      const [w, d, h] = furnitureSize(type);
-      const url = mod.furniturePreview({ type, w, d, h, variant: null, lamp: LAMP_MODEL[type] ?? null }, 180, this.packs ?? []);
+      const url = await this.drawFurniturePreview(type, 180);
       if (this._preview?.type === type) this._preview = { type, url, ...place };
     } catch {
       this._preview = null;

@@ -79,6 +79,12 @@
         building = structuredClone(building);
         building.settings.start_view.radius *= Math.min(1.9, 0.85 / portrait);
       }
+      // Optional pre-linked printer for testing live states in the preview.
+      const customPrinter = params.has("custom-printer") && !params.has("empty")
+        ? await import("../custom-extensions/demo.mjs")
+        : null;
+      const printerProgress = params.get("printer-progress");
+      if (customPrinter) building = customPrinter.addDemoPrinter(building, { linkProgress: printerProgress !== "none" });
       let revision = 1;
       // ?plans: further floor plans (the garden house, a holiday flat); the main plan is `building` above
       const EN_PLAN = { Gartenhaus: "Garden house", Ferienwohnung: "Holiday flat" };
@@ -146,11 +152,11 @@
         user: { is_admin: !params.has("user"), name: "Demo" },
         areas: DEMO_AREAS,
         floors: DEMO_FLOORS,
-        entities: DEMO_ENTITIES,
+        entities: customPrinter ? { ...DEMO_ENTITIES, ...customPrinter.demoEntities } : DEMO_ENTITIES,
         devices: {},
         // an invented spot in Germany: the time travel computes the sun from it
         config: { latitude: 52.52, longitude: 13.405 },
-        states: structuredClone(DEMO_STATES),
+        states: structuredClone(customPrinter ? { ...DEMO_STATES, ...customPrinter.printerDemoStates(printerProgress) } : DEMO_STATES),
         connection: {
           async subscribeMessage(cb, msg) {
             listeners.set(cb, msg);
