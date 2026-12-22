@@ -6,6 +6,7 @@
  * (which parts, which value); the viewer draws and moves them.
  */
 import type { HassEntity } from "./types.ts";
+import { PRINTER_TYPE } from "../../custom-extensions/printer.mjs";
 
 export type BindKind = "open" | "slide" | "spin" | "level" | "blink" | "glow";
 export const BIND_KINDS: readonly BindKind[] = ["open", "slide", "spin", "level", "blink", "glow"];
@@ -46,6 +47,11 @@ export function liveKey(b: PartBind): string {
 
 export function hasLiveParts(item: { parts: readonly { bind?: PartBind }[] } | null | undefined): boolean {
   return !!item?.parts.some((p) => p.bind);
+}
+
+/** An unlinked printed piece starts empty; other live parts show their authored rest pose. */
+export function unlinkedLiveValue(type: string, bind: PartBind): number {
+  return type === PRINTER_TYPE && bind.kind === "level" && bind.slot === "progress" ? 0 : NaN;
 }
 
 const ON = /^(on|open|opening|true|home|playing|heat|cool|heat_cool|auto|dry|fan_only|cleaning|printing|running|charging|active|ok|online|connected|detected)$/i;

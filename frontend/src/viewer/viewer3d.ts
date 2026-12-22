@@ -19,7 +19,7 @@ import { OrbitControls, type OrbitView } from "./controls.ts";
 import { makeFoldable, type FoldMasks } from "./fold.ts";
 import { CameraProjections, PROJECTION_LAYER, type ProjectionSurface, type ProjectorPose } from "./projection.ts";
 import { pushPackLive, setFarFinish } from "./furniture.ts";
-import { bindValue, hasLiveParts, liveGroups, slotEntity, type PartBind } from "../live-parts.ts";
+import { bindValue, hasLiveParts, liveGroups, slotEntity, unlinkedLiveValue, type PartBind } from "../live-parts.ts";
 import { MIN_SIZE, packGlowCentre, packGlowCentres, pushAwning, pushCameraModel, pushPackGlow, pushPackRobot, pushPackLamp, pushPackMotion, pushPackSpin, screenRect, screenPictureSize, pushFridgeDoors, setLightLook, hasFixedColors } from "./furniture.ts";
 import { pushPipeTube, type PipeTube } from "./pipes.ts";
 import { pushGate } from "./outdoor.ts";
@@ -731,7 +731,7 @@ export class FloorplanViewer {
   private spinSpeeds = new Map<string, number>();
   private spinMat: MeshBasicMaterial | null = null;
   /** Live parts of pack items (3.4): a model per item and group (slot + kind) at its pivot, moved to its value. */
-  private packLive = new Map<string, { group: Group; inner: Group; mesh: Mesh; edges: LineSegments | null; mat: MeshBasicMaterial | null; bind: PartBind; depth: number; rest: number; floorId: string; y: number; sig: string; target: number; value: number }>();
+  private packLive = new Map<string, { group: Group; inner: Group; mesh: Mesh; edges: LineSegments | null; mat: MeshBasicMaterial | null; bind: PartBind; depth: number; rest: number; floorId: string; y: number; sig: string; target: number; value: number; unlinked: number }>();
   private liveValues = new Map<string, number>();
   private liveLast = 0;
   private fanLast = 0;
@@ -5893,7 +5893,7 @@ export class FloorplanViewer {
         if (!item || !hasLiveParts(item)) continue;
         for (const [key, g] of liveGroups(item.parts)) {
           const ent = slotEntity(f.binds, g.bind.slot, item.slots?.length ?? 0, own(f.id), item.slots?.find((sl) => sl.id === g.bind.slot)?.domains);
-          values.set(`${f.id}|${key}`, ent ? bindValue(g.bind.kind, states[ent]) : NaN);
+          values.set(`${f.id}|${key}`, ent ? bindValue(g.bind.kind, states[ent]) : unlinkedLiveValue(f.type, g.bind));
         }
       }
     }
@@ -5945,11 +5945,12 @@ export class FloorplanViewer {
             group.position.set(f.x, base, f.z);
             group.rotation.y = -(f.rotation * DEG);
             if (f.mirror) group.scale.x = -1;
-            live = { group, inner, mesh, edges, mat, bind: made.bind, depth: made.depth, rest: made.rest, floorId: fv.floor.id, y: base + made.pivot[1], sig, target: NaN, value: NaN };
+            const unlinked = unlinkedLiveValue(f.type, made.bind);
+            live = { group, inner, mesh, edges, mat, bind: made.bind, depth: made.depth, rest: made.rest, floorId: fv.floor.id, y: base + made.pivot[1], sig, target: unlinked, value: unlinked, unlinked };
             this.packLive.set(id, live);
             this.poseLive(live, 0);
           }
-          live.target = this.liveValues.get(id) ?? NaN;
+          live.target = this.liveValues.get(id) ?? live.unlinked;
         }
       }
     }
@@ -5965,7 +5966,7 @@ export class FloorplanViewer {
   }
 
   /** A live part at its value: turned open, slid out, filled, tinted. */
-  private poseLive(l: { inner: Group; mesh: Mesh; mat: MeshBasicMaterial | null; bind: PartBind; depth: number; rest: number; value: number }, now: number): void {
+  private poseLive(l: { inner: Group; mesh: Mesh; mat: MeshBasicMaterial | null; bind: PartBind; depth: number; rest: number; value: number; unlinked: number }, now: number): void {
     const b = l.bind;
     // no entity linked: the part as the item was drawn before (closed, full, in its own colour)
     if (Number.isNaN(l.value)) {
@@ -5990,7 +5991,8 @@ export class FloorplanViewer {
         l.mesh.position.z = Math.max(0, v) * (b.amount ?? 0.45) * l.depth;
         break;
       case "level":
-        l.mesh.scale.y = Math.max(0.02, Math.min(1, v));
+        l.mesh.scale.y = Math.max(Number.isNaN(l.unlinked) ? 0.02 : 0, Math.min(1, v));
+        l.mesh.visible = l.mesh.scale.y > 0;
         break;
       case "blink": {
         // fine: green; off: a dim grey; a fault: red, pulsing

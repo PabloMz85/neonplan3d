@@ -13,6 +13,7 @@ Base: NeonPlan 3D 4.3.1, commit 65fbc215. The independent printer geometry is sa
 From the repository root, serve the repo using `python3 -m http.server 8080`.
 Open `http://localhost:8080/preview/index.html?custom-printer&nopro&lang=en`.
 The query flag places a pre-linked printer on the desk in the upstairs office and provides mock sensors. Without the flag, you can still add a printer manually from the editor.
+Add `&printer-progress=35` to try 35% instead of the default 65%, or `&printer-progress=none` to open the demo without linking the progress sensor. The printed piece is empty at 0% or with no progress sensor connected and reaches its full height at 100%.
 
 ## Tests
 Run `node --test custom-extensions/printer.test.mjs` from the repository root.

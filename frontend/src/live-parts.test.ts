@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bindValue, hasLiveParts, liveGroups, liveKey, slotEntity } from "./live-parts.ts";
+import { bindValue, hasLiveParts, liveGroups, liveKey, slotEntity, unlinkedLiveValue } from "./live-parts.ts";
+import { PRINTER_TYPE } from "../../custom-extensions/printer.mjs";
 import { finishHex, finishRolesOf } from "./finishes.ts";
 import { buildIndex, filterEntries, type Previews } from "./library-index.ts";
 import type { HassEntity } from "./types.ts";
@@ -25,6 +26,15 @@ test("live parts: a status light shows fine, off or a fault", () => {
   assert.equal(bindValue("blink", st("sensor.printer", "error")), -1);
   assert.equal(bindValue("blink", st("binary_sensor.nas", "unavailable")), -1);
   assert.equal(bindValue("blink", st("binary_sensor.problem", "on", { device_class: "problem" })), -1);
+});
+
+test("the printed piece starts empty and grows with its percent sensor", () => {
+  const bind = { slot: "progress", kind: "level" } as const;
+  assert.equal(unlinkedLiveValue(PRINTER_TYPE, bind), 0);
+  assert.ok(Number.isNaN(unlinkedLiveValue("pack:other:tank", bind)));
+  for (const percent of [0, 1, 35, 65, 100]) {
+    assert.equal(bindValue(bind.kind, st("sensor.print_progress", String(percent), { unit_of_measurement: "%" })), percent / 100);
+  }
 });
 
 test("live parts are grouped by slot and kind; one slot takes the item's own entity", () => {

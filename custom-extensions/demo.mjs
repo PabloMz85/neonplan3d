@@ -17,10 +17,17 @@ export const demoStates = {
   },
 };
 
-export function addDemoPrinter(building) {
+export function printerDemoStates(progress) {
+  const value = Number(progress);
+  if (!progress?.trim() || !Number.isFinite(value) || value < 0 || value > 100) return demoStates;
+  const id = "sensor.pablomz_printer_progress";
+  return { ...demoStates, [id]: { ...demoStates[id], state: String(value) } };
+}
+
+export function addDemoPrinter(building, { linkProgress = true } = {}) {
   return addPrinter(building, {
     floorId: "og", x: 13.0, z: 8.6, rotation: 180,
     printing: "binary_sensor.pablomz_printer_printing",
-    progress: "sensor.pablomz_printer_progress",
+    progress: linkProgress ? "sensor.pablomz_printer_progress" : undefined,
   });
 }
