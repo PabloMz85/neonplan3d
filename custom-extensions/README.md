@@ -23,6 +23,20 @@ A JSON file is one model with a localized `name`, `size` in metres (`[width, dep
 
 The editor assigns a fresh ID to each import and saves its definition in the active plan. Each plan can contain up to 80 plan-local definitions. The 3D inspector shows the placement and configuration for every imported model; JSON models can also declare entity slots.
 
+## Model authoring kit
+
+Start with the [model template](examples/model-template.json) for a static object or the [status beacon](examples/status-beacon.json) for an object linked to Home Assistant. The local tool uses the editor's importer and runs on Node.js 24 or later. Run these commands from `frontend/`:
+
+```sh
+npm run --silent model -- init "Desk status" > desk-status.json
+npm run --silent model -- check desk-status.json
+npm run --silent model -- convert my-object.glb > my-object.json
+```
+
+`init` prints a starter JSON definition. `check` accepts all four formats and describes the model's parts, mesh triangles and entity slots. `convert` writes portable JSON to standard output so you can edit it, add slots and import it through the same editor button. Use a different filename for the output and the source. A validation error is printed to standard error and returns a non-zero exit status.
+
+When authoring parts, `x` and `z` locate their centers in the model footprint (−0.5 to 0.5). `w`, `d` and `h` are fractions of the enclosing dimensions; `y` is the part's bottom and `y + h` must stay within the model. `mount` determines where a placed instance sits. To make a part react to a sensor, add a `bind` with a `slot` ID and a `kind` (`glow`, `blink`, `level`, `open`, `slide` or `spin`) and declare the same ID in `slots`. Add localized slot names and optional allowed entity domains. Choose the actual Home Assistant entities after placing each instance; those links belong to the placement.
+
 ## Preview
 From the repository root, serve the repo using `python3 -m http.server 8080`.
 Open `http://localhost:8080/preview/index.html?custom-printer&nopro&lang=en`.
@@ -34,5 +48,6 @@ Run `node --test custom-extensions/printer.test.mjs` from the repository root.
 The model uses normalized box and cylinder shapes and two standard live-part bindings.
 The exported pure function `addPrinter(building, options)` returns a new building without mutating its input and does not overwrite unrelated items.
 
-## Limitations
-Validation with a live OctoPrint installation is pending.
+## OctoPrint test status
+
+In the separate Home Assistant test instance, the printer inspector showed the live printing state and updated the progress during a real print. The transition to idle at the end of the job is still to be observed.

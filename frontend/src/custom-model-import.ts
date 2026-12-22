@@ -142,6 +142,18 @@ export function customModelFormat(name: string): "json" | "glb" | "obj" | "stl" 
   return suffix === "json" || suffix === "glb" || suffix === "obj" || suffix === "stl" ? suffix : null;
 }
 
+export function customModelFileLimit(format: NonNullable<ReturnType<typeof customModelFormat>>): number {
+  return format === "json" ? MAX_MODEL_FILE_BYTES : MAX_MESH_FILE_BYTES;
+}
+
+/** Entry point shared by the editor and offline model authoring tools. */
+export function parseCustomModelFile(name: string, bytes: Uint8Array): Omit<PackItem, "id"> {
+  const format = customModelFormat(name);
+  if (!format) invalid("model_format");
+  if (bytes.byteLength > customModelFileLimit(format)) invalid(format === "json" ? "model_file_limit" : "mesh_file_limit");
+  return format === "json" ? parseCustomModel(new TextDecoder().decode(bytes)) : parseCustomMesh(name, format, bytes);
+}
+
 function encodeWords(words: number[]): string {
   let bytes = "";
   for (const word of words) bytes += String.fromCharCode(word & 0xff, word >>> 8);

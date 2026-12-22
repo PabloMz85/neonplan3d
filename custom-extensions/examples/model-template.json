@@ -1,0 +1,11 @@
+{
+  "name": {
+    "en": "New model",
+    "es": "Modelo nuevo"
+  },
+  "size": [0.4, 0.3, 0.25],
+  "mount": "floor",
+  "parts": [
+    { "shape": "box", "x": 0, "z": 0, "y": 0, "w": 1, "d": 1, "h": 1, "color": "white", "edges": true }
+  ]
+}

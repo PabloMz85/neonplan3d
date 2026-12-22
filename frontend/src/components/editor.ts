@@ -179,7 +179,7 @@ import { load3d } from "../load3d.ts";
 import "./library.ts";
 import { basicTypes, buildIndex, roomKindOf, shopText, type LibraryEntry, type Previews } from "../library-index.ts";
 import { customLibraryItem, customLibraryPack, MAX_CUSTOM_PLAN_ITEMS } from "../custom-library.ts";
-import { customModelFormat, MAX_MESH_FILE_BYTES, MAX_MODEL_FILE_BYTES, parseCustomMesh, parseCustomModel } from "../custom-model-import.ts";
+import { customModelFileLimit, customModelFormat, parseCustomModelFile } from "../custom-model-import.ts";
 import { getPreviews } from "../api.ts";
 import { EXTRA_SHAPES, packsVersion as libPacksVersion, type PackItem } from "../packs.ts";
 import type { WallMode } from "../viewer/viewer3d.ts";
@@ -14321,7 +14321,7 @@ export class Fp3dEditor extends LitElement {
       this._customImportMessage = this.t("model_import_format");
       return;
     }
-    if (file.size > (format === "json" ? MAX_MODEL_FILE_BYTES : MAX_MESH_FILE_BYTES)) {
+    if (file.size > customModelFileLimit(format)) {
       this._customImportMessage = this.t(format === "json" ? "model_import_size" : "model_import_mesh_size");
       return;
     }
@@ -14334,7 +14334,7 @@ export class Fp3dEditor extends LitElement {
         this._customImportMessage = this.t("model_import_limit");
         return;
       }
-      const definition = format === "json" ? parseCustomModel(new TextDecoder().decode(source)) : parseCustomMesh(file.name, format, source);
+      const definition = parseCustomModelFile(file.name, source);
       let id: string;
       do { id = `pablomz.import.${uid("model")}`; } while (items?.[id]);
       const model = { ...definition, id };
