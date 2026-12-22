@@ -18,6 +18,16 @@ test("model parts fit the documented schema bounds and slots", () => {
   }
 });
 
+test("the printing indicator sits on top of its control housing", () => {
+  const { parts } = printerModel();
+  const indicatorIndex = parts.findIndex(part => part.bind?.slot === "printing");
+  const indicator = parts[indicatorIndex];
+  const housing = parts[indicatorIndex - 1];
+  assert.ok(indicator.y >= housing.y + housing.h - Number.EPSILON);
+  assert.ok(Math.abs(indicator.x - housing.x) + indicator.w / 2 <= housing.w / 2);
+  assert.ok(Math.abs(indicator.z - housing.z) + indicator.d / 2 <= housing.d / 2);
+});
+
 test("inserts a plan-local model and furniture without changing input", () => {
   const original = base(), next = addPrinter(original, opts);
   assert.deepEqual(original, base());

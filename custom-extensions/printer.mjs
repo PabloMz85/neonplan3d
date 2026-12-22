@@ -24,7 +24,7 @@ export function printerModel() {
       box(0, .035, .15, .16, .43, .14, "#30313b"),
       box(0, .035, .045, .045, .40, .035, "#d7ab53"),
       box(.25, .37, .22, .16, .08, .14, "dark"),
-      box(.25, .405, .15, .055, .185, .015, "#38bdf8", { bind: { slot: "printing", kind: "glow" } }),
+      box(.25, .405, .15, .055, .22, .015, "#38bdf8", { bind: { slot: "printing", kind: "glow" } }),
       box(-.18, -.03, .15, .15, .185, .22, "#f59e0b", { bind: { slot: "progress", kind: "level" } }),
       { ...box(.20, -.10, .23, .23, .75, .10, "#667180"), shape: "cyl", axis: "x" },
     ],
