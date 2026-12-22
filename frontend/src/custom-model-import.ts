@@ -1,7 +1,9 @@
 import { BIND_KINDS, type PartBind } from "./live-parts.ts";
 import type { PackItem, PackPart } from "./packs.ts";
+import { GLB_MAGIC, readGltf, readObj, readStl } from "./import/mesh.ts";
 
 export const MAX_MODEL_FILE_BYTES = 512 * 1024;
+export const MAX_MESH_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_TRIANGLES = 12_000;
 const AXES = ["x", "y", "z"] as const;
 const COLOR = /^(#[0-9a-f]{6}|body|fabric|cushion|wood|white|front|metal|dark|glass|plant|pot|accent)$/i;
@@ -133,4 +135,80 @@ export function parseCustomModel(source: string): Omit<PackItem, "id"> {
   if (slots.size !== (model.slots?.length ?? 0)) invalid("slots.id");
   if (parts.some(({ bind }) => bind && !slots.has(bind.slot))) invalid("parts.bind.slot");
   return model;
+}
+
+export function customModelFormat(name: string): "json" | "glb" | "obj" | "stl" | null {
+  const suffix = name.toLowerCase().split(".").pop();
+  return suffix === "json" || suffix === "glb" || suffix === "obj" || suffix === "stl" ? suffix : null;
+}
+
+function encodeWords(words: number[]): string {
+  let bytes = "";
+  for (const word of words) bytes += String.fromCharCode(word & 0xff, word >>> 8);
+  return btoa(bytes);
+}
+
+/** Place a static mesh on its base, preserving proportions within the plan's size limits. */
+export function parseCustomMesh(name: string, format: "glb" | "obj" | "stl", bytes: Uint8Array): Omit<PackItem, "id"> {
+  if (bytes.byteLength > MAX_MESH_FILE_BYTES) invalid("mesh_file_limit");
+  if (format === "glb" && (bytes.byteLength < 12 || new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true) !== GLB_MAGIC)) invalid("mesh_geometry");
+  const tris = format === "glb" ? readGltf(bytes, MAX_TRIANGLES) :
+    format === "obj" ? readObj(new TextDecoder().decode(bytes), MAX_TRIANGLES) : readStl(bytes, MAX_TRIANGLES);
+  if (!tris.length || tris.length % 9 !== 0 || !tris.every(Number.isFinite)) invalid("mesh_geometry");
+
+  // STL is conventionally Z-up in millimetres. Rotate it to Y-up without reflecting the mesh.
+  if (format === "stl") {
+    for (let i = 0; i < tris.length; i += 3) [tris[i + 1], tris[i + 2]] = [tris[i + 2], -tris[i + 1]];
+  }
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < tris.length; i++) {
+    min[i % 3] = Math.min(min[i % 3], tris[i]);
+    max[i % 3] = Math.max(max[i % 3], tris[i]);
+  }
+  const spans = max.map((value, axis) => value - min[axis]);
+  const longest = Math.max(...spans);
+  if (!Number.isFinite(longest) || longest <= 0) invalid("mesh_geometry");
+  const longestMetres = Math.max(0.01, Math.min(10, longest * (format === "stl" ? 0.001 : 1)));
+  const extents = spans.map((span) => span / longest * longestMetres);
+  const dimensions = extents.map((extent) => Math.max(0.01, extent));
+  const ratios = extents.map((extent, axis) => extent / dimensions[axis]);
+  const quantize = (value: number, axis: number) => {
+    const fraction = spans[axis] ? (value - min[axis]) / spans[axis] * ratios[axis] : 0;
+    const pad = axis === 1 ? 0 : (1 - ratios[axis]) / 2;
+    return Math.max(0, Math.min(65535, Math.round((fraction + pad) * 65535)));
+  };
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  const byPosition = new Map<number, number>();
+  const indexOf = ([x, y, z]: number[]) => {
+    const key = (x * 65536 + y) * 65536 + z;
+    const found = byPosition.get(key);
+    if (found !== undefined) return found;
+    const index = vertices.length / 3;
+    vertices.push(x, y, z);
+    byPosition.set(key, index);
+    return index;
+  };
+  for (let i = 0; i < tris.length; i += 9) {
+    const point = (at: number) => [quantize(tris[at], 0), quantize(tris[at + 1], 1), quantize(tris[at + 2], 2)];
+    const a = point(i), b = point(i + 3), c = point(i + 6);
+    const [ux, uy, uz] = b.map((v, axis) => v - a[axis]);
+    const [vx, vy, vz] = c.map((v, axis) => v - a[axis]);
+    if (uy * vz === uz * vy && uz * vx === ux * vz && ux * vy === uy * vx) continue;
+    indices.push(indexOf(a), indexOf(b), indexOf(c));
+  }
+  if (!indices.length) invalid("mesh_geometry");
+  const [width, height, depth] = dimensions;
+  const label = Array.from(name.replace(/\.[^.]+$/, "").replace(/\s+/g, " ").trim()).slice(0, 80).join("");
+  return {
+    name: { en: label || format.toUpperCase() },
+    size: [width, depth, height],
+    group: "mine",
+    tags: [format],
+    parts: [{
+      shape: "mesh", x: 0, z: 0, y: 0, w: 1, d: 1, h: 1, color: "white", edges: "faint",
+      mesh: { v: encodeWords(vertices), i: encodeWords(indices) },
+    }],
+  };
 }

@@ -179,7 +179,7 @@ import { load3d } from "../load3d.ts";
 import "./library.ts";
 import { basicTypes, buildIndex, roomKindOf, shopText, type LibraryEntry, type Previews } from "../library-index.ts";
 import { customLibraryItem, customLibraryPack, MAX_CUSTOM_PLAN_ITEMS } from "../custom-library.ts";
-import { MAX_MODEL_FILE_BYTES, parseCustomModel } from "../custom-model-import.ts";
+import { customModelFormat, MAX_MESH_FILE_BYTES, MAX_MODEL_FILE_BYTES, parseCustomMesh, parseCustomModel } from "../custom-model-import.ts";
 import { getPreviews } from "../api.ts";
 import { EXTRA_SHAPES, packsVersion as libPacksVersion, type PackItem } from "../packs.ts";
 import type { WallMode } from "../viewer/viewer3d.ts";
@@ -14316,27 +14316,37 @@ export class Fp3dEditor extends LitElement {
     if (!file || this._customImportBusy || !this.isAdmin || !this.floor) return;
     const planId = this.planId;
     this._customImportMessage = null;
-    if (file.size > MAX_MODEL_FILE_BYTES) {
-      this._customImportMessage = this.t("model_import_size");
+    const format = customModelFormat(file.name);
+    if (!format) {
+      this._customImportMessage = this.t("model_import_format");
+      return;
+    }
+    if (file.size > (format === "json" ? MAX_MODEL_FILE_BYTES : MAX_MESH_FILE_BYTES)) {
+      this._customImportMessage = this.t(format === "json" ? "model_import_size" : "model_import_mesh_size");
       return;
     }
     this._customImportBusy = true;
     try {
-      const source = await file.text();
+      const source = new Uint8Array(await file.arrayBuffer());
       if (!this.isConnected || !this.isAdmin || this.planId !== planId || !this.floor) return;
       const items = this._doc.settings.items;
       if (Object.keys(items ?? {}).length >= MAX_CUSTOM_PLAN_ITEMS) {
         this._customImportMessage = this.t("model_import_limit");
         return;
       }
-      const definition = parseCustomModel(source);
+      const definition = format === "json" ? parseCustomModel(new TextDecoder().decode(source)) : parseCustomMesh(file.name, format, source);
       let id: string;
       do { id = `pablomz.import.${uid("model")}`; } while (items?.[id]);
       const model = { ...definition, id };
       this.change((doc) => { (doc.settings.items ??= {})[id] = model; });
       this._customImportMessage = this.t("model_import_added", { name: packItemName(model, this.hass?.language ?? "en") });
     } catch (error) {
-      if (this.planId === planId) this._customImportMessage = this.t("model_import_error", { field: error instanceof Error ? error.message : "JSON" });
+      if (this.planId !== planId) return;
+      const code = error instanceof Error ? error.message : "JSON";
+      if (format === "json") this._customImportMessage = this.t("model_import_error", { field: code });
+      else if (code === "mesh_triangle_limit") this._customImportMessage = this.t("model_import_triangles");
+      else if (code === "gltf_compressed" || code === "gltf_external") this._customImportMessage = this.t("model_import_glb");
+      else this._customImportMessage = this.t("model_import_mesh_error");
     } finally {
       this._customImportBusy = false;
     }
@@ -14352,7 +14362,7 @@ export class Fp3dEditor extends LitElement {
       ${this.isAdmin ? html`<div class="fp3d-actions">
         <button class="fp3d-btn" ?disabled=${this._customImportBusy || !this.floor}
           @click=${() => this.renderRoot.querySelector<HTMLInputElement>("#fp3d-custom-model-file")?.click()}>${this.t("model_import")}</button>
-        <input hidden id="fp3d-custom-model-file" type="file" accept=".json,application/json" @change=${this.importCustomModel} />
+        <input hidden id="fp3d-custom-model-file" type="file" accept=".json,.glb,.obj,.stl" @change=${this.importCustomModel} />
       </div>
       ${this._customImportMessage ? html`<p class="fp3d-sub" role="status">${this._customImportMessage}</p>` : nothing}` : nothing}
       <fp3d-library

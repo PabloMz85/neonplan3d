@@ -13,11 +13,15 @@ Click or tap the printer in 3D to inspect its current linked values, location, d
 
 ## Import a model
 
-1. As an admin, open **Editor → Furniture → Import custom model (JSON)**.
-2. Select a model file, for example [Status beacon](examples/status-beacon.json).
+1. As an admin, open **Editor → Furniture → Import custom model**.
+2. Select a GLB, OBJ, STL or JSON file, for example [Status beacon](examples/status-beacon.json).
 3. Find the imported model under **My furniture**, place it and link any available slots. Click it in 3D to inspect the live values.
 
-The file is one model with a localized `name`, `size` in metres (`[width, depth, height]`) and normalized `parts`. Supported shapes are `box`, `cyl`, `loft`, `poly` and `mesh`. Mesh parts use the NeonPlan format: two base64 arrays of little-endian 16-bit integers (`v` for XYZ triples and `i` for triangle index triples). The editor assigns a fresh ID for each import and saves the definition in the active plan, so other plans have separate catalogs. The limit is 512 KB per file, 400 parts and 12,000 triangles per model, and 80 plan-local models per plan.
+GLB, OBJ and STL are imported as static geometry in a single neutral color. Materials, textures and animations are outside the plan-local mesh format. GLB needs embedded, uncompressed geometry. GLB and OBJ start with Y up in metres; STL starts with Z up in millimetres. The importer fits the largest dimension inside the plan's 0.01–10 m range and keeps the proportions. Placement dimensions can be adjusted in the editor. Each file can be up to 16 MB and contain up to 12,000 triangles.
+
+A JSON file is one model with a localized `name`, `size` in metres (`[width, depth, height]`) and normalized `parts`. Supported shapes are `box`, `cyl`, `loft`, `poly` and `mesh`. Mesh parts use two base64 arrays of little-endian 16-bit integers (`v` for XYZ triples and `i` for triangle index triples). JSON files can be up to 512 KB and define up to 400 parts and 12,000 triangles.
+
+The editor assigns a fresh ID to each import and saves its definition in the active plan. Each plan can contain up to 80 plan-local definitions. The 3D inspector shows the placement and configuration for every imported model; JSON models can also declare entity slots.
 
 ## Preview
 From the repository root, serve the repo using `python3 -m http.server 8080`.
@@ -31,4 +35,4 @@ The model uses normalized box and cylinder shapes and two standard live-part bin
 The exported pure function `addPrinter(building, options)` returns a new building without mutating its input and does not overwrite unrelated items.
 
 ## Limitations
-Model import accepts a single NeonPlan JSON definition. Direct GLB, OBJ and STL import and validation with a live OctoPrint installation are pending.
+Validation with a live OctoPrint installation is pending.
