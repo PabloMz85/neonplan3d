@@ -50,4 +50,4 @@ The exported pure function `addPrinter(building, options)` returns a new buildin
 
 ## OctoPrint test status
 
-In the separate Home Assistant test instance, the printer inspector showed the live printing state and updated the progress during a real print. The transition to idle at the end of the job is still to be observed.
+In a separate Home Assistant test instance, the printer inspector followed the job percentage during a real print. The open inspector reached 100% and showed that printing was off after the job finished.
