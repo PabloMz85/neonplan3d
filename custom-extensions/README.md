@@ -1,12 +1,18 @@
-# Custom Extensions — first proof of concept
+# Custom Extensions
 
-Base: NeonPlan 3D 4.3.1, commit 65fbc215. Independent original printer geometry, saved as a plan-local item (`settings.items` and `pack:plan:pablomz.printer`).
-No shop features, signatures, approval rules or production bundles are changed.
+Base: NeonPlan 3D 4.3.1, commit 65fbc215. The independent printer geometry is saved as a plan-local item (`settings.items` and `pack:plan:pablomz.printer`).
+
+## Add a printer from the editor
+
+1. As an admin, open the editor, choose a floor and go to **Furniture**.
+2. Search for **Open-frame 3D printer**, select it, then move it to the desired spot.
+3. In the selected item's live parts, choose the printing status entity and a progress sensor that reports percent.
+4. Save the plan. Each printer keeps its own entity links and all copies in the plan share one model definition.
 
 ## Preview
 From the repository root, serve the repo using `python3 -m http.server 8080`.
 Open `http://localhost:8080/preview/index.html?custom-printer&nopro&lang=en`.
-The original preview is unchanged without the query flag. Look in the upstairs office, on the desk. Mock printing state and 65% progress are not actual OctoPrint telemetry.
+The query flag places a pre-linked printer on the desk in the upstairs office and provides mock sensors. Without the flag, you can still add a printer manually from the editor.
 
 ## Tests
 Run `node --test custom-extensions/printer.test.mjs` from the repository root.
@@ -14,5 +20,4 @@ The model uses normalized box and cylinder shapes and two standard live-part bin
 The exported pure function `addPrinter(building, options)` returns a new building without mutating its input and does not overwrite unrelated items.
 
 ## Limitations
-Proof of concept only: not a library import UI or a deployed Home Assistant extension yet.
-No real HA entity connection tested; temperature indicators and actual integration remain to be implemented.
+The catalog contains the bundled printer. Importing user-supplied models and validation with a live OctoPrint installation are pending.

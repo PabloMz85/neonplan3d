@@ -178,6 +178,7 @@ import { deleteDiagnostics, getDiagnostics, setDiagnostics, type DiagnosticsStat
 import { load3d } from "../load3d.ts";
 import "./library.ts";
 import { basicTypes, buildIndex, roomKindOf, shopText, type LibraryEntry, type Previews } from "../library-index.ts";
+import { customLibraryItem, customLibraryPack, MAX_CUSTOM_PLAN_ITEMS } from "../custom-library.ts";
 import { getPreviews } from "../api.ts";
 import { EXTRA_SHAPES, packsVersion as libPacksVersion, type PackItem } from "../packs.ts";
 import type { WallMode } from "../viewer/viewer3d.ts";
@@ -5489,7 +5490,11 @@ export class Fp3dEditor extends LitElement {
   private addFurniture(type: string, mirror = false): void {
     const floor = this.floor;
     if (!floor || !this.isAdmin) return;
-    const [w, d, h0] = furnitureSize(type);
+    const items = this._doc.settings.items;
+    const custom = customLibraryItem(type, items);
+    const newModel = custom && !items?.[custom.id] ? custom : undefined;
+    if (custom && (floor.furniture.length >= 1000 || (newModel && Object.keys(items ?? {}).length >= MAX_CUSTOM_PLAN_ITEMS))) return;
+    const [w, d, h0] = custom?.size ?? furnitureSize(type);
     // stairs reach up to the next floor
     const above = this._doc.floors.filter((f) => f.elevation > floor.elevation).sort((p, q) => p.elevation - q.elevation)[0];
     // … a pack's stairs too (the ones that open the floor above): they came 3.8 m tall whatever the storey (#1229)
@@ -5507,7 +5512,10 @@ export class Fp3dEditor extends LitElement {
       rotation = (a && c ? Math.abs(c[1] - a[1]) > Math.abs(c[0] - a[0]) : b.x1 - b.x0 > b.z1 - b.z0) ? 90 : 0;
     }
     const item: Furniture = { id: uid("furniture"), type, x: round(x), z: round(z), rotation, w, d, h, variant: null, ...(mirror ? { mirror: true } : {}) };
-    this.change((_, f) => f.furniture.push(item));
+    this.change((doc, f) => {
+      if (newModel) (doc.settings.items ??= {})[newModel.id] = structuredClone(newModel);
+      f.furniture.push(item);
+    });
     this.selectItem("furniture", item.id);
     // small items are easy to lose in a large plan: bring the new one into view
     this.showPoint(item.x, item.z);
@@ -12672,7 +12680,9 @@ export class Fp3dEditor extends LitElement {
         }
         const label = slot.name[lang.split("-")[0]] ?? slot.name.en ?? Object.values(slot.name)[0] ?? slot.id;
         return this.entitySelect(label, f.binds?.[slot.id] ?? null, undefined, this.entityOptions(filter), (v) => {
-          const next = { ...(f.binds ?? {}) };
+          const current = this.furnitureItem;
+          if (current?.id !== f.id) return;
+          const next = { ...(current.binds ?? {}) };
           if (v && v !== "none") next[slot.id] = v;
           else delete next[slot.id];
           this.updateFurniture({ binds: Object.keys(next).length ? next : null });
@@ -14249,7 +14259,8 @@ export class Fp3dEditor extends LitElement {
     const extra = hasFeature("fridge_smart") || hasFeature("household") ? ["fridge_smart"] : [];
     // a module's entries come first in their section; a tap on one runs the module
     const mods = this.hass ? moduleLibraryEntries(this.editorHost()) : [];
-    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${this.libPreviews?.items.length ?? 0}|${mods.map((m) => m.label + m.picture)}`;
+    const custom = customLibraryPack(this._doc.settings.items, this.t("lib_kind_mine"));
+    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${this.libPreviews?.items.length ?? 0}|${mods.map((m) => m.label + m.picture)}|${JSON.stringify(custom.items)}`;
     if (this.libIndex?.key === key) return this.libIndex.entries;
     const own = mods.map((m): LibraryEntry => {
       // (the picture in the key: a piece built in a module's workshop gets a new picture with every change)
@@ -14257,7 +14268,7 @@ export class Fp3dEditor extends LitElement {
       return { type, key: type, label: m.label, search: `${m.label} ${m.note ?? ""} ${this.t(`lib_kind_${m.kind}` as I18nKey)}`, kind: m.kind as LibraryEntry["kind"], rooms: [], electric: false, light: false, outdoor: false, size: furnitureSize(m.picture), pack: null, packLabel: m.note ?? null, packRelease: 0, family: null, variant: null, pic: m.picture, run: m.onTap };
     });
     const entries = own.concat(buildIndex({
-      packs: this.packs ?? [],
+      packs: [...(this.packs ?? []), custom],
       basics: basicTypes(extra),
       language: lang,
       basicName: (t) => this.t(`furn_${t}` as I18nKey),
@@ -14272,12 +14283,22 @@ export class Fp3dEditor extends LitElement {
 
   /** A card's picture: drawn by the 3D bundle like the hover preview, smaller. */
   private libraryThumb = async (entry: LibraryEntry): Promise<string | null> => {
-    const mod = await load3d();
-    const [w, d, h] = entry.size;
-    // a piece the plan carries itself (built in a module's workshop) is drawn from the plan
-    mod.setPlanItems("editor", this._doc.settings.items);
-    return mod.furniturePreview({ type: entry.pic ?? entry.type, w, d, h, variant: null, lamp: LAMP_MODEL[entry.type] ?? null }, 96, this.packs ?? []);
+    return this.drawFurniturePreview(entry.pic ?? entry.type, 96, entry.size);
   };
+
+  private async drawFurniturePreview(type: string, pixels: number, size?: [number, number, number]): Promise<string> {
+    const mod = await load3d();
+    const items = this._doc.settings.items;
+    const custom = customLibraryItem(type, items);
+    const [w, d, h] = size ?? custom?.size ?? furnitureSize(type);
+    mod.setPlanItems("editor", items);
+    if (custom && !items?.[custom.id]) mod.setPlanItems("editor-preview", { [custom.id]: custom });
+    try {
+      return mod.furniturePreview({ type, w, d, h, variant: null, lamp: LAMP_MODEL[type] ?? null }, pixels, this.packs ?? []);
+    } finally {
+      mod.setPlanItems("editor-preview", null);
+    }
+  }
 
   private renderFurnitureLibrary() {
     const room = this.room;
@@ -14314,9 +14335,7 @@ export class Fp3dEditor extends LitElement {
     const place = { left: Math.max(8, r.left - 196), top: Math.max(8, Math.min(window.innerHeight - 200, r.top + r.height / 2 - 95)) };
     this._preview = { type, url: null, ...place };
     try {
-      const mod = await load3d();
-      const [w, d, h] = furnitureSize(type);
-      const url = mod.furniturePreview({ type, w, d, h, variant: null, lamp: LAMP_MODEL[type] ?? null }, 180, this.packs ?? []);
+      const url = await this.drawFurniturePreview(type, 180);
       if (this._preview?.type === type) this._preview = { type, url, ...place };
     } catch {
       this._preview = null;
