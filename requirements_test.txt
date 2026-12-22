@@ -1,1 +1,6 @@
-pytest-homeassistant-custom-component
+pytest-homeassistant-custom-component; python_version < "3.14"
+# The last legacy fixture release uses HA 2026.10.4, whose Bluetooth tests patch
+# habluetooth.util.recover_adapter. Keep its tested Bluetooth version here as
+# pip otherwise selects a newer version outside HA's package constraints.
+pytest-homeassistant-custom-component==0.13.375; python_version >= "3.14"
+habluetooth==7.1.2; python_version >= "3.14"
