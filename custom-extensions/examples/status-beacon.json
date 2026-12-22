@@ -1,0 +1,18 @@
+{
+  "name": {
+    "en": "Status beacon",
+    "es": "Baliza de estado",
+    "de": "Statusleuchte"
+  },
+  "size": [0.24, 0.24, 0.42],
+  "mount": "surface",
+  "tags": ["status", "signal"],
+  "parts": [
+    { "shape": "box", "x": 0, "z": 0, "y": 0, "w": 1, "d": 1, "h": 0.15, "color": "dark", "edges": true },
+    { "shape": "cyl", "x": 0, "z": 0, "y": 0.15, "w": 0.58, "d": 0.58, "h": 0.35, "color": "metal" },
+    { "shape": "cyl", "x": 0, "z": 0, "y": 0.5, "w": 0.82, "d": 0.82, "h": 0.5, "color": "#2dd4bf", "bind": { "slot": "status", "kind": "glow" } }
+  ],
+  "slots": [
+    { "id": "status", "name": { "en": "Status", "es": "Estado", "de": "Status" }, "domains": ["binary_sensor", "input_boolean", "switch"] }
+  ]
+}

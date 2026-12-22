@@ -1,4 +1,5 @@
 import { printerModel } from "../../custom-extensions/printer.mjs";
+import { isCustomObject } from "./custom-object.ts";
 import { packType, type FurniturePack, type PackItem } from "./packs.ts";
 
 const models = [printerModel()];
@@ -7,8 +8,8 @@ const byType = new Map(models.map((item) => [packType("plan", item.id), item]));
 export const MAX_CUSTOM_PLAN_ITEMS = 80;
 
 export function customLibraryItem(type: string, items: Record<string, PackItem> | null | undefined): PackItem | undefined {
-  const model = byType.get(type);
-  return model && (items?.[model.id] ?? model);
+  if (!isCustomObject(type)) return;
+  return items?.[type.slice("pack:plan:".length)] ?? byType.get(type);
 }
 
 /** A catalog grouping for the editor. Its models are saved in the plan when placed. */
@@ -19,9 +20,9 @@ export function customLibraryPack(items: Record<string, PackItem> | null | undef
     name,
     publisher: "NeonPlan 3D",
     licensee: null,
-    items: models.flatMap((model) => {
-      const saved = items?.[model.id];
-      return saved ? [saved] : full ? [] : [model];
-    }),
+    items: [
+      ...Object.values(items ?? {}).filter((item) => isCustomObject(packType("plan", item.id))),
+      ...(full ? [] : models.filter((model) => !items?.[model.id])),
+    ],
   };
 }

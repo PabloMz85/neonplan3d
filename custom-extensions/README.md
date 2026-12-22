@@ -11,6 +11,14 @@ Base: NeonPlan 3D 4.3.1, commit 65fbc215. The independent printer geometry is sa
 
 Click or tap the printer in 3D to inspect its current linked values, location, dimensions and placement. **Details** expands its stored configuration. The dialog applies to other plan-local extensions under the `pablomz.` model namespace and shows the slots defined by each model.
 
+## Import a model
+
+1. As an admin, open **Editor → Furniture → Import custom model (JSON)**.
+2. Select a model file, for example [Status beacon](examples/status-beacon.json).
+3. Find the imported model under **My furniture**, place it and link any available slots. Click it in 3D to inspect the live values.
+
+The file is one model with a localized `name`, `size` in metres (`[width, depth, height]`) and normalized `parts`. Supported shapes are `box`, `cyl`, `loft`, `poly` and `mesh`. Mesh parts use the NeonPlan format: two base64 arrays of little-endian 16-bit integers (`v` for XYZ triples and `i` for triangle index triples). The editor assigns a fresh ID for each import and saves the definition in the active plan, so other plans have separate catalogs. The limit is 512 KB per file, 400 parts and 12,000 triangles per model, and 80 plan-local models per plan.
+
 ## Preview
 From the repository root, serve the repo using `python3 -m http.server 8080`.
 Open `http://localhost:8080/preview/index.html?custom-printer&nopro&lang=en`.
@@ -23,4 +31,4 @@ The model uses normalized box and cylinder shapes and two standard live-part bin
 The exported pure function `addPrinter(building, options)` returns a new building without mutating its input and does not overwrite unrelated items.
 
 ## Limitations
-The catalog contains the bundled printer. Importing user-supplied models and validation with a live OctoPrint installation are pending.
+Model import accepts a single NeonPlan JSON definition. Direct GLB, OBJ and STL import and validation with a live OctoPrint installation are pending.
