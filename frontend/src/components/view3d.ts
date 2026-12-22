@@ -118,6 +118,8 @@ import { STAGE, type Theme } from "../themes.ts";
 import { allStyles, resolveStyle, setCustomStyles, styleById, styleFromText, type StyleDef } from "../looks.ts";
 import { HEAT_SCALES, heatColor, heatGradient, roomValues, type HeatMode } from "../heatmap.ts";
 import { furnitureName } from "../furniture-names.ts";
+import { CUSTOM_OBJECT_TARGET, isCustomObject } from "../custom-object.ts";
+import { bindValue, liveGroups, slotEntity } from "../live-parts.ts";
 import { fetchImage, MAIN_PLAN, saveBuilding } from "../api.ts";
 import { roomsOnly, shownRoomIds } from "../rooms-filter.ts";
 import { formatNumber, translate, type I18nKey } from "../i18n.ts";
@@ -366,6 +368,7 @@ export class Fp3dView3d extends LitElement {
     ghostOn: { attribute: false },
     _central: { state: true },
     _sheet: { state: true },
+    _customObject: { state: true },
     _popup: { state: true },
     popupValues: { state: true },
     _settingsOpen: { state: true },
@@ -698,6 +701,7 @@ export class Fp3dView3d extends LitElement {
   private declare _central: boolean;
   /** A module's sheet that is open (an announcement …): from a room's panel (with its room) or from the ⭐ menu. */
   private declare _sheet: { id: string; floorId: string | null; roomId: string | null } | null;
+  private declare _customObject: string | null;
   /** A module's pop-up that is open (its id), with its auto-close timer and the values typed into its form. */
   private declare _popup: { id: string } | null;
   private popupTimer: ReturnType<typeof setTimeout> | undefined;
@@ -866,6 +870,7 @@ export class Fp3dView3d extends LitElement {
     this._find = null;
     this._central = false;
     this._sheet = null;
+    this._customObject = null;
     this._settingsOpen = false;
     this._note = null;
     this._tourStop = null;
@@ -1180,6 +1185,7 @@ export class Fp3dView3d extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues): void {
+    if (changed.has("planId")) this._customObject = null;
     // this bundle's own copy of the ground: lamps and markers on a sloped lawn sit on it
     if (changed.has("building")) {
       setTerrain(this.building ?? null);
@@ -1483,6 +1489,11 @@ export class Fp3dView3d extends LitElement {
     ]);
     // a tap on the item itself does what a tap on its module marker does
     for (const m of this.scene) if (m.kind === "marker" && m.card && m.furnitureId && !furniture.targets.has(m.furnitureId)) furniture.targets.set(m.furnitureId, `module:${m.id}`);
+    if (!this.furnish) {
+      for (const floor of b.floors) for (const f of floor.furniture) {
+        if (isCustomObject(f.type)) furniture.targets.set(f.id, CUSTOM_OBJECT_TARGET + f.id);
+      }
+    }
     v.setTrail(trail, this.replay ? this.robotPaths(hass, b) : []);
     v.setPickTargets(furniture.targets, this.openingTargets());
     v.setScreens(furniture.screens);
@@ -4238,7 +4249,7 @@ export class Fp3dView3d extends LitElement {
     if (entityId.startsWith("opening:")) return this.onOpeningTap(entityId.slice(8), x, y, true);
     // a module's marker, a trail pin or a lamp without a light is no entity of Home Assistant: a long press does what
     // a tap does, instead of opening the details of "module:…" – an entity that does not exist (#1314)
-    if (/^(module|popup|trail|lamp):/.test(entityId)) return this.onDeviceTap(entityId, x, y);
+    if (entityId.startsWith(CUSTOM_OBJECT_TARGET) || /^(module|popup|trail|lamp):/.test(entityId)) return this.onDeviceTap(entityId, x, y);
     // a wall switch or socket: the quick menu of its one entity, else the frame's menu
     if (entityId.startsWith("gangs:")) {
       const f = this.building?.floors.flatMap((m) => m.furniture).find((m) => m.id === entityId.slice(6));
@@ -5923,6 +5934,88 @@ export class Fp3dView3d extends LitElement {
       </div>`;
   }
 
+  private openCustomObject(id: string): void {
+    this._customObject = id;
+    void this.updateComplete.then(() => {
+      const dialog = this.renderRoot.querySelector<HTMLDialogElement>(".fp3d-object-dialog");
+      if (!dialog?.isConnected) return;
+      if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+      else dialog.querySelector("button")?.focus();
+    });
+  }
+
+  private closeCustomObject(): void {
+    const dialog = this.renderRoot.querySelector<HTMLDialogElement>(".fp3d-object-dialog");
+    if (typeof dialog?.close === "function") dialog.close();
+    else this._customObject = null;
+  }
+
+  private renderCustomObject() {
+    const hass = this.hass;
+    const id = this._customObject;
+    if (!hass || !id) return nothing;
+    const floor = this.building?.floors.find((fl) => fl.furniture.some((f) => f.id === id));
+    const f = floor?.furniture.find((item) => item.id === id);
+    if (!floor || !f || !isCustomObject(f.type)) return nothing;
+    const t = (key: I18nKey) => translate(hass, key);
+    const model = furnitureName(hass, f.type);
+    const title = f.name || model;
+    const lang = hass.language?.split("-")[0] ?? "en";
+    const room = zonesOf(floor).find((r) => pointInPolygon([f.x, f.z], r.points));
+    const item = packItem(f.type);
+    const groups = [...liveGroups(item?.parts ?? []).values()];
+    const slots = item?.slots ?? [];
+    const bindings = new Set([...slots.map((s) => s.id), ...groups.map((g) => g.bind.slot), ...Object.keys(f.binds ?? {})]);
+    const main = this.furnitureLinks.get(f.id)?.entity ?? null;
+    const power = this.furnitureLinks.get(f.id)?.power;
+    const rows = [...bindings].map((key) => {
+      const slot = slots.find((s) => s.id === key);
+      return {
+        label: slot?.name[lang] ?? slot?.name.en ?? key,
+        entity: slotEntity(f.binds, key, slots.length, main, slot?.domains),
+        level: groups.some(({ bind }) => bind.slot === key && bind.kind === "level"),
+      };
+    });
+    if (main && !rows.some((row) => row.entity === main)) rows.push({ label: t("furn_entity"), entity: main, level: false });
+    if (power && !rows.some((row) => row.entity === power)) rows.push({ label: t("furn_power"), entity: power, level: false });
+    const renderedState = (entity: string | null, level: boolean) => {
+      if (!entity) return t("object_unlinked");
+      const state = hass.states[entity];
+      if (!state || isUnavailable(state)) return t("state_unavailable");
+      if (level) return `${formatNumber(hass, bindValue("level", state) * 100)} %`;
+      if (state.state === "on" || state.state === "off") return t(state.state === "on" ? "state_on" : "state_off");
+      return stateText(hass, state) || state.state;
+    };
+    const number = (value: number) => formatNumber(hass, value);
+    const settings = Object.fromEntries(Object.entries(f).filter(([, value]) => value != null && (!Array.isArray(value) || value.length > 0)));
+    const native = typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
+    return html`${native ? nothing : html`<div class="fp3d-sheet-backdrop" @click=${() => this.closeCustomObject()}></div>`}
+    <dialog class="fp3d-sheet fp3d-object-dialog ${native ? "" : "fp3d-object-fallback"}" role="dialog" ?open=${!native} aria-label=${title}
+      @close=${() => (this._customObject = null)}
+      @keydown=${(e: KeyboardEvent) => { if (!native && e.key === "Escape") this.closeCustomObject(); }}
+      @click=${(e: MouseEvent) => { if (e.target === e.currentTarget) this.closeCustomObject(); }}>
+      <div class="fp3d-object-content">
+        <header><b>${title}</b><button class="fp3d-sheet-x" autofocus aria-label=${t("close")} @click=${() => this.closeCustomObject()}>✕</button></header>
+        ${rows.length ? html`<dl class="fp3d-object-rows">
+          ${rows.map(({ label, entity, level }) => html`<dt>${label}${entity ? html`<small>${entityName(hass, entity)}</small>` : nothing}</dt>
+            <dd>${renderedState(entity, level)}</dd>`)}
+        </dl>` : nothing}
+        <dl class="fp3d-object-rows">
+          ${title !== model ? html`<dt>${t("furniture")}</dt><dd>${model}</dd>` : nothing}
+          <dt>${t("floor")}</dt><dd>${floor.name}</dd>
+          ${room ? html`<dt>${t("room")}</dt><dd>${room.name}</dd>` : nothing}
+          <dt>${t("position")}</dt><dd>X ${number(f.x)} m · Y ${number(f.z)} m</dd>
+          <dt>${t("size_w")}</dt><dd>${number(f.w)}</dd>
+          <dt>${t("size_d")}</dt><dd>${number(f.d)}</dd>
+          <dt>${t("size_h")}</dt><dd>${number(f.h)}</dd>
+          <dt>${t("mount_height")}</dt><dd>${number(mountBase(floor, f))}</dd>
+          <dt>${t("rotation")}</dt><dd>${number(f.rotation)}</dd>
+        </dl>
+        <details><summary>${t("details")}</summary><pre>${JSON.stringify(settings, null, 2)}</pre></details>
+      </div>
+    </dialog>`;
+  }
+
   /** Changes the plan's settings from the ⚙ menu and saves them (administrators only). */
   private setPlanSettings(patch: Partial<Building["settings"]>): void {
     const cur = this.building;
@@ -6462,6 +6555,7 @@ export class Fp3dView3d extends LitElement {
   private onDeviceTap(entityId: string, x = 0, y = 0): void {
     // trail pins and lamps without a light are drawn, but nothing of Home Assistant stands behind them
     if (entityId.startsWith("trail:") || entityId.startsWith("lamp:")) return;
+    if (entityId.startsWith(CUSTOM_OBJECT_TARGET)) return this.openCustomObject(entityId.slice(CUSTOM_OBJECT_TARGET.length));
     if (entityId.startsWith("module:")) return this.openModuleCard(entityId.slice(7));
     if (entityId.startsWith("popup:")) return this.openModulePopup(entityId.slice(6));
     if (entityId.startsWith("opening:")) return this.onOpeningTap(entityId.slice(8), x, y, false);
@@ -6802,7 +6896,7 @@ export class Fp3dView3d extends LitElement {
       ${this.clean && this._find !== null && !this._walk ? this.renderFind() : nothing}
       ${this.renderClock()} ${this.renderAlerts()} ${this.clean || this._walk ? nothing : html`${this.renderHousehold()} ${this.renderThumbs()} ${this.renderScenes()} ${this.renderFind()} ${this.renderCentral()}`} ${this.clean ? nothing : this.renderWalk()} ${this.renderSwipe()} ${this.renderInfo()} ${this.renderBinInfo()} ${this.renderGangMenu()} ${this.renderThrough()} ${this.renderCamPop()} ${this.renderCameraWall()} ${this.renderSheet()} ${this.renderModulePopup()} ${this.renderSettings()} ${this.renderNote()} ${this.renderTourStop()}
       ${this.clean ? nothing : this.renderProHint()} ${this.renderMenu()} ${this.renderEye()} ${this.building?.settings.surroundings?.on && this.surroundings ? html`<a class="fp3d-osm-credit" href=${OSM_COPYRIGHT} target="_blank" rel="noopener">© OpenStreetMap</a>` : nothing}
-      ${this.renderMic()} ${this.renderFlyIn()}
+      ${this.renderMic()} ${this.renderFlyIn()} ${this.renderCustomObject()}
       ${this._spotHint ? html`<button class="fp3d-spot-hint" @click=${() => this.viewer?.pickSpot(null)}>📍 ${this._spotHint} <span aria-hidden="true">✕</span></button>` : nothing}
       ${this._announce ? html`<div class="fp3d-announce" role="status" @click=${() => (this._announce = null)}>📢 ${this._announce}</div>` : nothing}
       ${this.pivotMark && !this._walk ? html`<span class="fp3d-pivot" aria-hidden="true"></span>` : nothing}
@@ -8300,6 +8394,55 @@ export class Fp3dView3d extends LitElement {
         justify-content: space-between;
         gap: 8px;
         font-size: 16px;
+      }
+      .fp3d-object-dialog {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        transform: none;
+        max-height: min(85vh, 690px);
+        padding: 0;
+      }
+      .fp3d-object-fallback {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        right: auto;
+        bottom: auto;
+        transform: translate(-50%, -50%);
+        max-height: calc(100% - 40px);
+      }
+      .fp3d-object-dialog:not([open]) {
+        display: none;
+      }
+      .fp3d-object-dialog::backdrop {
+        background: rgba(4, 8, 16, 0.55);
+      }
+      .fp3d-object-content {
+        padding: 14px 16px 16px;
+      }
+      .fp3d-object-rows {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 7px 12px;
+        padding-block: 10px 0;
+        border-top: 1px solid var(--fp3d-line);
+        overflow-wrap: anywhere;
+      }
+      .fp3d-object-rows dt, .fp3d-object-rows small {
+        color: var(--fp3d-muted);
+      }
+      .fp3d-object-rows small {
+        display: block;
+      }
+      .fp3d-object-rows dd {
+        margin: 0;
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+      }
+      .fp3d-object-content pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
       .fp3d-sheet-x {
         width: 32px;

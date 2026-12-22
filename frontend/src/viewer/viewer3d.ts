@@ -6,6 +6,7 @@
 // animated independently.
 
 import type { HassEntity } from "../types.ts";
+import type { Object3D } from "three";
 import { AdditiveBlending, CustomBlending, DstColorFactor, OneMinusDstColorFactor, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, RingGeometry, Fog, CircleGeometry, Box3, CanvasTexture, ClampToEdgeWrapping, Color, BackSide, DoubleSide, FrontSide, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MultiplyBlending, OrthographicCamera, PerspectiveCamera, Points, PointsMaterial, PlaneGeometry, Raycaster, RepeatWrapping, Scene, SRGBColorSpace, TextureLoader, type Texture, Float32BufferAttribute, Uint32BufferAttribute, DynamicDrawUsage, BufferGeometry as Geometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Material, BufferGeometry } from "three";
 import type { Building, Floor, Furniture, Room, StartView, Vec2 } from "../model.ts";
 import { markLit, recolorLamps, SHADE_SENTINEL, shadeFactors } from "./lamp-colors.ts";
@@ -20,6 +21,7 @@ import { makeFoldable, type FoldMasks } from "./fold.ts";
 import { CameraProjections, PROJECTION_LAYER, type ProjectionSurface, type ProjectorPose } from "./projection.ts";
 import { pushPackLive, setFarFinish } from "./furniture.ts";
 import { bindValue, hasLiveParts, liveGroups, slotEntity, unlinkedLiveValue, type PartBind } from "../live-parts.ts";
+import { CUSTOM_OBJECT_TARGET } from "../custom-object.ts";
 import { MIN_SIZE, packGlowCentre, packGlowCentres, pushAwning, pushCameraModel, pushPackGlow, pushPackRobot, pushPackLamp, pushPackMotion, pushPackSpin, screenRect, screenPictureSize, pushFridgeDoors, setLightLook, hasFixedColors } from "./furniture.ts";
 import { pushPipeTube, type PipeTube } from "./pipes.ts";
 import { pushGate } from "./outdoor.ts";
@@ -731,7 +733,7 @@ export class FloorplanViewer {
   private spinSpeeds = new Map<string, number>();
   private spinMat: MeshBasicMaterial | null = null;
   /** Live parts of pack items (3.4): a model per item and group (slot + kind) at its pivot, moved to its value. */
-  private packLive = new Map<string, { group: Group; inner: Group; mesh: Mesh; edges: LineSegments | null; mat: MeshBasicMaterial | null; bind: PartBind; depth: number; rest: number; floorId: string; y: number; sig: string; target: number; value: number; unlinked: number }>();
+  private packLive = new Map<string, { group: Group; inner: Group; mesh: Mesh; edges: LineSegments | null; mat: MeshBasicMaterial | null; bind: PartBind; depth: number; rest: number; floorId: string; furnitureId: string; y: number; sig: string; target: number; value: number; unlinked: number }>();
   private liveValues = new Map<string, number>();
   private liveLast = 0;
   private fanLast = 0;
@@ -5157,9 +5159,21 @@ export class FloorplanViewer {
     const ray = this.rayAt(x, y);
     const floors = this.activeFloors();
     const meshes = floors.flatMap((f) => [f.lampMesh, f.coneMesh, f.framesMesh, f.glassMesh, f.blindsMesh, f.fridgeMesh, f.wallMesh, f.floorMesh].filter((m) => m.visible));
+    const liveTargets = new Map<Object3D, string>();
+    if (devices && !this.furnish) {
+      for (const part of this.packLive.values()) {
+        const target = this.pickFurniture.get(part.furnitureId);
+        if (target?.startsWith(CUSTOM_OBJECT_TARGET) && part.mesh.visible && part.group.visible && floors.some((f) => part.group.parent === f.group)) {
+          liveTargets.set(part.mesh, target);
+          meshes.push(part.mesh);
+        }
+      }
+    }
     const inRange = (list: { id: string; start: number; end: number }[], tri: number) => list.find((r) => tri >= r.start && tri < r.end)?.id;
     for (const hit of ray.intersectObjects(meshes, false)) {
       if (hit.faceIndex == null) continue;
+      const live = liveTargets.get(hit.object);
+      if (live) return { entity: live };
       const tri = hit.faceIndex;
       const fv = floors.find((f) => f.group === hit.object.parent)!;
       if (hit.object === fv.fridgeMesh) {
@@ -5169,6 +5183,8 @@ export class FloorplanViewer {
       } else if (hit.object === fv.lampMesh || hit.object === fv.coneMesh) {
         // a camera's wedge on the floor is a far bigger target than the camera itself
         const id = inRange(hit.object === fv.lampMesh ? fv.lampTris : fv.coneTris, tri);
+        const custom = hit.object === fv.lampMesh && this.pickFurniture.get(inRange(fv.lampFurnTris, tri) ?? "");
+        if (devices && !this.furnish && custom && custom.startsWith(CUSTOM_OBJECT_TARGET)) return { entity: custom };
         if (id && devices) return { entity: id };
       } else if (hit.object === fv.framesMesh || hit.object === fv.blindsMesh || hit.object === fv.glassMesh) {
         // the part above the cut is folded away with its wall: a tap there is meant for what lies behind
@@ -5183,7 +5199,7 @@ export class FloorplanViewer {
       } else if (hit.object === fv.wallMesh) {
         const id = inRange(fv.geo.furnitureTris, tri);
         const entity = id ? this.pickFurniture.get(id) : undefined;
-        if (entity && devices) return { entity };
+        if (entity && devices && !(this.furnish && entity.startsWith(CUSTOM_OBJECT_TARGET))) return { entity };
         // an outdoor area acting as a room (#100): its surface lies in the wall mesh; a tap on it opens it
         if (!id && hit.face && hit.face.normal.y > 0.7) {
           const zone = outdoorZones(fv.floor).find((z) => pointInPolygon([hit.point.x, hit.point.z], z.points));
@@ -5281,6 +5297,9 @@ export class FloorplanViewer {
     let hit = this.pick(x, y, !this.tapOpens);
     if (this.tapOpens) {
       const device = this.pick(x, y, true);
+      if (device && "entity" in device && device.entity.startsWith(CUSTOM_OBJECT_TARGET)) {
+        return void this.options.onDeviceTap?.(device.entity, x, y);
+      }
       const roomless = device && "entity" in device ? this.roomless(device.entity) : undefined;
       if (roomless === "device") hit = device;
       else if (roomless) return void this.options.onRoomTap?.(roomless.floorId, null);
@@ -5291,6 +5310,7 @@ export class FloorplanViewer {
       return;
     }
     if (hit && "entity" in hit) {
+      if (hit.entity.startsWith(CUSTOM_OBJECT_TARGET)) return void this.options.onDeviceTap?.(hit.entity, x, y);
       const other = this.elsewhere(hit.entity);
       if (other) return void this.options.onRoomTap?.(other.floorId, other.roomId);
       this.flashes.set(hit.entity, performance.now() + FLASH_MS);
@@ -5946,7 +5966,7 @@ export class FloorplanViewer {
             group.rotation.y = -(f.rotation * DEG);
             if (f.mirror) group.scale.x = -1;
             const unlinked = unlinkedLiveValue(f.type, made.bind);
-            live = { group, inner, mesh, edges, mat, bind: made.bind, depth: made.depth, rest: made.rest, floorId: fv.floor.id, y: base + made.pivot[1], sig, target: unlinked, value: unlinked, unlinked };
+            live = { group, inner, mesh, edges, mat, bind: made.bind, depth: made.depth, rest: made.rest, floorId: fv.floor.id, furnitureId: f.id, y: base + made.pivot[1], sig, target: unlinked, value: unlinked, unlinked };
             this.packLive.set(id, live);
             this.poseLive(live, 0);
           }

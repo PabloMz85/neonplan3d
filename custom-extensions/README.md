@@ -9,6 +9,8 @@ Base: NeonPlan 3D 4.3.1, commit 65fbc215. The independent printer geometry is sa
 3. In the selected item's live parts, choose the printing status entity and a progress sensor that reports percent.
 4. Save the plan. Each printer keeps its own entity links and all copies in the plan share one model definition.
 
+Click or tap the printer in 3D to inspect its current linked values, location, dimensions and placement. **Details** expands its stored configuration. The dialog applies to other plan-local extensions under the `pablomz.` model namespace and shows the slots defined by each model.
+
 ## Preview
 From the repository root, serve the repo using `python3 -m http.server 8080`.
 Open `http://localhost:8080/preview/index.html?custom-printer&nopro&lang=en`.

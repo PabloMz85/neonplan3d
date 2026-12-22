@@ -587,6 +587,7 @@
  "next": "Siguiente",
  "run": "Ejecutar",
  "details": "Detalles",
+ "object_unlinked": "Sin vincular",
  "hold_hint": "Toque = accionar · pulsación larga = detalles",
  "tool_opening": "Puertas y ventanas",
  "tool_furniture": "Muebles",
