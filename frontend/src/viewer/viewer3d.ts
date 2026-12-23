@@ -213,7 +213,7 @@ export interface TrailSpot {
   age: number;
 }
 
-export type LampModel = "ceiling" | "downlight" | "spot" | "panel" | "pendant" | "fan" | "floor" | "uplight" | "table" | "wall" | "strip" | "bollard" | "garden";
+export type LampModel = "ceiling" | "downlight" | "spot" | "panel" | "pendant" | "fan" | "floor" | "uplight" | "led_uplight" | "table" | "wall" | "strip" | "bollard" | "garden";
 
 /** Piece of energy cable (floor-local coordinates); the flow runs from a to b. */
 /** A ray from the camera through the pointer, in building coordinates (heights above the ground). */
@@ -416,6 +416,7 @@ const LAMP_SIZE: Record<LampModel, [number, number, number]> = {
   spot: [0.1, 0.1, 0.14],
   panel: [0.6, 0.6, 0.03],
   uplight: [0.35, 0.35, 1.8],
+  led_uplight: [0.36, 0.36, 1.85],
   bollard: [0.16, 0.16, 0.8],
   garden: [0.12, 0.12, 0.3],
   pendant: [0.4, 0.4, 0.8],
@@ -3059,6 +3060,7 @@ export class FloorplanViewer {
         fan: [Math.max(0.5, H - h), "pendant"],
         floor: [base + h - 0.15, "omni"],
         uplight: [base + h, "up"],
+        led_uplight: [base + h, "up"],
         table: [base + h - 0.1, "omni"],
         wall: [base + 0.1, "wall"],
         // a strip under the ceiling or the wall cabinets shines down; one low down (skirting,
@@ -4407,6 +4409,7 @@ export class FloorplanViewer {
         fan: Math.max(0.5, Ht - Math.max(0.25, h)) + 0.02,
         floor: base + h - 0.15,
         uplight: base + h,
+        led_uplight: base + h,
         table: base + h - 0.09,
         wall: base + h / 2,
         strip: base + Math.max(0.02, h) - 0.01,
@@ -5155,7 +5158,7 @@ export class FloorplanViewer {
     return ray;
   }
 
-  private pick(x: number, y: number, devices = true): { entity: string } | { floorId: string; roomId: string | null } | null {
+  private pick(x: number, y: number, devices = true): { entity: string; lightMenu?: boolean } | { floorId: string; roomId: string | null } | null {
     const ray = this.rayAt(x, y);
     const floors = this.activeFloors();
     const meshes = floors.flatMap((f) => [f.lampMesh, f.coneMesh, f.framesMesh, f.glassMesh, f.blindsMesh, f.fridgeMesh, f.wallMesh, f.floorMesh].filter((m) => m.visible));
@@ -5183,9 +5186,14 @@ export class FloorplanViewer {
       } else if (hit.object === fv.lampMesh || hit.object === fv.coneMesh) {
         // a camera's wedge on the floor is a far bigger target than the camera itself
         const id = inRange(hit.object === fv.lampMesh ? fv.lampTris : fv.coneTris, tri);
-        const custom = hit.object === fv.lampMesh && this.pickFurniture.get(inRange(fv.lampFurnTris, tri) ?? "");
+        const furniture = hit.object === fv.lampMesh ? inRange(fv.lampFurnTris, tri) : undefined;
+        const custom = furniture && this.pickFurniture.get(furniture);
         if (devices && !this.furnish && custom && custom.startsWith(CUSTOM_OBJECT_TARGET)) return { entity: custom };
-        if (id && devices) return { entity: id };
+        if (id && devices) {
+          const lightMenu = id.startsWith("light.") && !!furniture
+            && fv.floor.furniture.some((m) => m.id === furniture && m.type === "lamp_led_uplight");
+          return { entity: id, lightMenu };
+        }
       } else if (hit.object === fv.framesMesh || hit.object === fv.blindsMesh || hit.object === fv.glassMesh) {
         // the part above the cut is folded away with its wall: a tap there is meant for what lies behind
         if (this.wallMode === "cut" && hit.face) {
@@ -5297,6 +5305,7 @@ export class FloorplanViewer {
     let hit = this.pick(x, y, !this.tapOpens);
     if (this.tapOpens) {
       const device = this.pick(x, y, true);
+      if (device && "entity" in device && device.lightMenu) return void this.options.onDeviceHold?.(device.entity, x, y);
       if (device && "entity" in device && device.entity.startsWith(CUSTOM_OBJECT_TARGET)) {
         return void this.options.onDeviceTap?.(device.entity, x, y);
       }
@@ -5310,6 +5319,7 @@ export class FloorplanViewer {
       return;
     }
     if (hit && "entity" in hit) {
+      if (hit.lightMenu) return void this.options.onDeviceHold?.(hit.entity, x, y);
       if (hit.entity.startsWith(CUSTOM_OBJECT_TARGET)) return void this.options.onDeviceTap?.(hit.entity, x, y);
       const other = this.elsewhere(hit.entity);
       if (other) return void this.options.onRoomTap?.(other.floorId, other.roomId);
@@ -7284,6 +7294,36 @@ export function pushLampModel(
       cyl(r, base + h - 0.14, base + h - 0.02, LAMP_BODY, LAMP_BODY);
       cyl(r * 0.92, base + h - 0.02, base + h, shadeCol, shadeCol);
       break;
+    case "led_uplight": {
+      const stem = 0x202126;
+      const ceramic = new Color(0xf1eee6);
+      const diffuser = new Color(shadeCol);
+      cyl(r * 0.7, base, base + h * 0.018, stem, stem);
+      cyl(Math.min(0.012, r * 0.08), base + h * 0.018, base + h * 0.887, stem, stem, 10);
+      cyl(r * 0.24, base + h * 0.87, base + h * 0.939, stem, stem, 16);
+      const profile = [[0.27, 0.934], [0.58, 0.945], [0.86, 0.964], [0.98, 0.984], [1, 1]];
+      const n = 24;
+      const point = (i: number, radius: number, height: number) => {
+        const a = i * Math.PI * 2 / n;
+        return [d.x + Math.cos(a) * radius * w / 2, base + h * height, d.z + Math.sin(a) * radius * dd / 2];
+      };
+      for (let i = 0; i < n; i++) {
+        for (let j = 1; j < profile.length; j++) {
+          const [r0, y0] = profile[j - 1];
+          const [r1, y1] = profile[j];
+          const a = point(i, r0, y0), b = point(i, r1, y1);
+          const c = point(i + 1, r1, y1), e = point(i + 1, r0, y0);
+          buf.tri(a, b, c, ceramic);
+          buf.tri(a, c, e, ceramic);
+        }
+        const outer = point(i, 1, 1), outerNext = point(i + 1, 1, 1);
+        const inner = point(i, 0.94, 1), innerNext = point(i + 1, 0.94, 1);
+        buf.tri(outer, inner, innerNext, ceramic);
+        buf.tri(outer, innerNext, outerNext, ceramic);
+        buf.tri(inner, [d.x, base + h * 0.95, d.z], innerNext, diffuser);
+      }
+      break;
+    }
     case "bollard":
       // path light: post with a glowing band under its cap
       cyl(r, base, base + h - 0.14, LAMP_BODY, LAMP_BODY, 10);

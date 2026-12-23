@@ -3923,7 +3923,7 @@ export class Fp3dView3d extends LitElement {
     const OPEN_BELOW = new Set(["rug", "worktop", "table", "table_round", "coffee_table", "chair", "office_chair", "stool", "bar_stool", "bench", "desk", "robot_vacuum", "parking", "stairwell", "radiator", "ac_unit", "tv_wall", "kitchen_wall", "led_strip"]);
     return floor.furniture
       .filter((m) => {
-        if (OPEN_BELOW.has(m.type) || (m.type.startsWith("lamp_") && m.type !== "lamp_floor" && m.type !== "lamp_uplight")) return false;
+        if (OPEN_BELOW.has(m.type) || (m.type.startsWith("lamp_") && m.type !== "lamp_floor" && m.type !== "lamp_uplight" && m.type !== "lamp_led_uplight")) return false;
         if (m.h < 0.04 || mountBase(floor, m) > 0.12) return false;
         const item = packItem(m.type);
         if (item && (item.hole || /table|desk|chair|stool|bench|rug|carpet|mat$/.test(m.type))) return false;
@@ -4085,6 +4085,7 @@ export class Fp3dView3d extends LitElement {
       fan: Math.max(0.6, H - f.h - 0.25),
       floor: base + f.h + 0.25,
       uplight: base + f.h + 0.25,
+      led_uplight: base + f.h + 0.25,
       table: base + f.h + 0.2,
       wall: base + f.h + 0.2,
       strip: f.upright ? base + f.w + 0.15 : Math.max(0.3, base - 0.2),
@@ -5998,7 +5999,15 @@ export class Fp3dView3d extends LitElement {
         <header><b>${title}</b><button class="fp3d-sheet-x" autofocus aria-label=${t("close")} @click=${() => this.closeCustomObject()}>✕</button></header>
         ${rows.length ? html`<dl class="fp3d-object-rows">
           ${rows.map(({ label, entity, level }) => html`<dt>${label}${entity ? html`<small>${entityName(hass, entity)}</small>` : nothing}</dt>
-            <dd>${renderedState(entity, level)}</dd>`)}
+            <dd>${renderedState(entity, level)}
+              ${!this.ro && entity?.startsWith("light.") && hass.states[entity]
+                ? html`<button class="fp3d-chip" @click=${(e: MouseEvent) => {
+                    const stage = this.renderRoot.querySelector(".fp3d-stage")?.getBoundingClientRect();
+                    this.closeCustomObject();
+                    this.onDeviceHold(entity, e.clientX - (stage?.left ?? 0), e.clientY - (stage?.top ?? 0));
+                  }}>${t("qm_light_controls")}</button>`
+                : nothing}
+            </dd>`)}
         </dl>` : nothing}
         <dl class="fp3d-object-rows">
           ${title !== model ? html`<dt>${t("furniture")}</dt><dd>${model}</dd>` : nothing}
@@ -6458,11 +6467,11 @@ export class Fp3dView3d extends LitElement {
     const stage = this.renderRoot.querySelector(".fp3d-stage") as HTMLElement | null;
     const w = stage?.clientWidth ?? 800;
     const h = stage?.clientHeight ?? 600;
-    const left = Math.max(8, Math.min(w - 240, m.x - 116));
+    const left = Math.max(8, Math.min(w - 272, m.x - 132));
     const top = Math.max(8, Math.min(h - 360, m.y - 170));
     return html`<div class="fp3d-menu-backdrop" @click=${() => !this._menuFresh && (this._menu = null)}></div>
       <fp3d-quick-menu
-        style="left:${left}px;top:${top}px;${this._menuFresh ? "pointer-events:none" : ""}"
+        style="left:${left}px;top:${top}px;--fp3d-menu-width:${w - 16}px;--fp3d-menu-height:${h - top - 8}px;${this._menuFresh ? "pointer-events:none" : ""}"
         ?low=${this._low}
         .hass=${this.hass}
         .entity=${m.entity}

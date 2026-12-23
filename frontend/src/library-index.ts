@@ -135,6 +135,7 @@ const BASIC: Record<string, [Kind, Room[]]> = {
   lamp_fan: ["lamp", []],
   lamp_floor: ["lamp", ["living", "bedroom", "office"]],
   lamp_uplight: ["lamp", ["living", "bedroom", "office"]],
+  lamp_led_uplight: ["lamp", ["living", "bedroom", "office"]],
   lamp_table: ["lamp", ["living", "bedroom", "office"]],
   lamp_wall: ["lamp", []],
   led_strip: ["lamp", []],

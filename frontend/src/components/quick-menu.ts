@@ -1,8 +1,8 @@
-// Quick menu at a device (long press in 3D): a ring of colours around a power button for lights,
+// Quick menu at a device (long press in 3D): power, brightness and colour controls for lights,
 // up/stop/down for blinds, on/off for switches, with a slider and a way to the full details.
 
 import { css, html, LitElement, nothing } from "lit";
-import { type CarState, coverCall, coverTiltButtons, entityName, isUnavailable, kindOf, slatTilt } from "../devices.ts";
+import { type CarState, coverCall, coverTiltButtons, entityName, isUnavailable, kindOf, lightGlow, slatTilt } from "../devices.ts";
 import { hasFeature } from "../features.ts";
 import { translate, type I18nKey } from "../i18n.ts";
 import { openMoreInfo, stateText } from "../markers.ts";
@@ -19,7 +19,6 @@ const COLORS: [number, number, number][] = [
   [255, 70, 70],
   [120, 255, 150],
 ];
-const KELVINS = [2200, 2700, 3200, 4000, 5000, 6500];
 const COLOR_MODES = ["hs", "rgb", "rgbw", "rgbww", "xy"];
 const COVER_SET_POSITION = 4;
 const COVER_OPEN_TILT = 16;
@@ -28,9 +27,11 @@ const COVER_SET_TILT = 128;
 
 /** What a light can do, from its supported colour modes. */
 export function lightAbilities(st: HassEntity): { dim: boolean; color: boolean; temp: boolean } {
-  const modes = (st.attributes.supported_color_modes as string[] | undefined) ?? [];
+  const raw = st.attributes.supported_color_modes;
+  const modes = Array.isArray(raw) ? raw : [];
   const color = modes.some((m) => COLOR_MODES.includes(m));
-  return { dim: modes.some((m) => m !== "onoff"), color, temp: modes.includes("color_temp") };
+  const temp = modes.includes("color_temp");
+  return { dim: color || temp || modes.includes("brightness") || modes.includes("white"), color, temp };
 }
 
 /** Whether a cover can be moved to a position. */
@@ -136,35 +137,64 @@ export class Fp3dQuickMenu extends LitElement {
 
   private renderLight(st: HassEntity) {
     const can = lightAbilities(st);
+    const a = st.attributes;
     const on = st.state === "on";
-    const pct = on && typeof st.attributes.brightness === "number" ? Math.round((st.attributes.brightness as number) / 2.55) : on ? 100 : 0;
-    const swatches = can.color
-      ? COLORS.map(
-          (c) => html`<button class="qm-swatch" style="background:rgb(${c.join(",")})" aria-label=${`RGB ${c.join(", ")}`} @click=${() => this.call("light", "turn_on", { rgb_color: c })}></button>`,
-        )
-      : can.temp
-        ? KELVINS.map(
-            (k) => html`<button class="qm-swatch" style="background:${kelvinCss(k)}" aria-label=${`${k} K`} @click=${() => this.call("light", "turn_on", { color_temp_kelvin: k })}></button>`,
-          )
-        : [];
-    return html`<div class="qm-ring ${swatches.length ? "" : "qm-ring-small"}">
-        ${this.ring(swatches)}
-        <button class="qm-power ${on ? "qm-on" : ""}" aria-pressed=${on} @click=${() => this.ask() && this.call("light", "toggle")}>
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0" /></svg>
+    const level = typeof a.brightness === "number" ? Math.max(1, Math.min(100, Math.round(a.brightness / 2.55))) : 100;
+    const pct = on ? level : 0;
+    const color = lightGlow(st)?.color ?? [1, 0.71, 0.28];
+    const hex = "#" + color.map((c) => Math.round(Math.max(0, Math.min(1, c)) * 255).toString(16).padStart(2, "0")).join("");
+    const min = typeof a.min_color_temp_kelvin === "number" ? a.min_color_temp_kelvin : 2000;
+    const max = typeof a.max_color_temp_kelvin === "number" ? a.max_color_temp_kelvin : 6535;
+    const temp = typeof a.color_temp_kelvin === "number" ? Math.min(max, Math.max(min, a.color_temp_kelvin)) : min;
+    const effects = Array.isArray(a.effect_list) ? a.effect_list.filter((effect): effect is string => typeof effect === "string" && effect.length > 0) : [];
+    return html`<div class="qm-light" style="--light-color:${hex}">
+      <div class="qm-light-header">
+        <div class="qm-light-meter" aria-hidden="true">
+          <div style="width:${pct}%"></div>
           <b>${on ? `${pct} %` : this.t("qm_off")}</b>
+        </div>
+        <button class="qm-light-power" aria-label=${this.t("qm_power")} aria-pressed=${on}
+          @click=${() => this.ask() && this.call("light", "toggle")}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0" /></svg>
         </button>
       </div>
       ${can.dim
-        ? html`<input
-            class="qm-slider"
-            type="range"
-            min="1"
-            max="100"
-            .value=${String(Math.max(1, pct))}
-            aria-label=${this.t("brightness")}
-            @change=${(e: Event) => this.call("light", "turn_on", { brightness_pct: Number((e.target as HTMLInputElement).value) })}
-          />`
-        : nothing}`;
+        ? html`<label class="qm-light-range">${this.t("brightness")}
+            <input class="qm-slider" type="range" min="1" max="100" .value=${String(Math.max(1, pct))}
+              @change=${(e: Event) => this.call("light", "turn_on", { brightness_pct: Number((e.target as HTMLInputElement).value) })} />
+          </label>`
+        : nothing}
+      ${can.color
+        ? html`<div class="qm-light-colors" role="group" aria-label=${this.t("color")}>
+            <label class="qm-light-picker">
+              <span>${this.t("color")}</span>
+              <input type="color" .value=${hex} @change=${(e: Event) => {
+                const value = (e.target as HTMLInputElement).value;
+                this.call("light", "turn_on", { rgb_color: [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)) });
+              }} />
+            </label>
+            <div class="qm-light-swatches">${COLORS.map((c) => html`
+              <button class="qm-swatch" style="background:rgb(${c.join(",")})" aria-label=${`RGB ${c.join(", ")}`}
+                @click=${() => this.call("light", "turn_on", { rgb_color: c })}></button>`
+            )}</div>
+          </div>`
+        : nothing}
+      ${can.temp
+        ? html`<label class="qm-light-range qm-light-temperature">${this.t("color_temp")}
+            <span>${a.color_mode === "color_temp" && typeof a.color_temp_kelvin === "number" && on ? `${temp} K` : ""}</span>
+            <input class="qm-slider" type="range" min=${min} max=${max} .value=${String(temp)}
+              @change=${(e: Event) => this.call("light", "turn_on", { color_temp_kelvin: Number((e.target as HTMLInputElement).value) })} />
+          </label>`
+        : nothing}
+      ${effects.length
+        ? html`<label class="qm-light-effect">${this.t("qm_effect")}
+            <select @change=${(e: Event) => this.call("light", "turn_on", { effect: (e.target as HTMLSelectElement).value })}>
+              <option value="" disabled ?selected=${!effects.includes(String(a.effect))}>—</option>
+              ${effects.map((effect) => html`<option value=${effect} ?selected=${effect === a.effect}>${effect}</option>`)}
+            </select>
+          </label>`
+        : nothing}
+    </div>`;
   }
 
   private renderCover(st: HassEntity) {
@@ -377,7 +407,7 @@ export class Fp3dQuickMenu extends LitElement {
             : kind === "media" && hasFeature("sound")
               ? this.renderMedia(st)
               : this.renderToggle(st);
-    return html`<div class="qm" role="dialog" aria-label=${entityName(this.hass, this.entity)}>
+    return html`<div class="qm ${kind === "light" && !this.car ? "qm-light-panel" : ""}" role="dialog" aria-label=${entityName(this.hass, this.entity)}>
       <div class="qm-title">${entityName(this.hass, this.entity)}</div>
       ${body}
       <button class="qm-details" @click=${() => this.details()}>${this.t("details")} …</button>
@@ -463,6 +493,97 @@ export class Fp3dQuickMenu extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      .qm-light-panel {
+        box-sizing: border-box;
+        width: min(264px, var(--fp3d-menu-width, 264px));
+        max-height: var(--fp3d-menu-height, none);
+        overflow: auto;
+      }
+      .qm-light {
+        display: grid;
+        gap: 12px;
+        padding: 10px 0 3px;
+        font-size: 13px;
+        text-align: left;
+      }
+      .qm-light-header {
+        display: grid;
+        grid-template-columns: 1fr 40px;
+        gap: 8px;
+      }
+      .qm-light-meter {
+        position: relative;
+        display: grid;
+        align-items: center;
+        overflow: hidden;
+        border: 1px solid var(--fp3d-line);
+        border-radius: 10px;
+        background: var(--fp3d-bg2, #16223a);
+      }
+      .qm-light-meter div {
+        position: absolute;
+        inset: auto auto 0 0;
+        height: 5px;
+        background: var(--light-color);
+      }
+      .qm-light-meter b {
+        padding: 0 10px;
+        font: 700 16px var(--fp3d-title-font);
+        font-variant-numeric: tabular-nums;
+      }
+      .qm-light-power {
+        display: grid;
+        place-items: center;
+        height: 40px;
+        border: 1px solid var(--fp3d-line);
+        border-radius: 10px;
+        color: var(--fp3d-muted);
+        background: var(--fp3d-bg2, #16223a);
+        cursor: pointer;
+      }
+      .qm-light-power[aria-pressed="true"] {
+        color: var(--fp3d-text);
+        border-color: var(--light-color);
+      }
+      .qm-light-range, .qm-light-picker, .qm-light-effect {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 4px 12px;
+      }
+      .qm-light-range .qm-slider {
+        grid-column: 1 / -1;
+        accent-color: var(--light-color);
+        margin: 0;
+      }
+      .qm-light-temperature .qm-slider {
+        accent-color: var(--fp3d-warm);
+      }
+      .qm-light-picker input {
+        width: 44px;
+        height: 34px;
+        padding: 2px;
+        border: 1px solid var(--fp3d-line);
+        border-radius: 7px;
+        background: var(--fp3d-bg2, #16223a);
+        cursor: pointer;
+      }
+      .qm-light-swatches {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        justify-items: center;
+        gap: 5px;
+        margin-top: 6px;
+      }
+      .qm-light-effect select {
+        max-width: 136px;
+        min-height: 34px;
+        border: 1px solid var(--fp3d-line);
+        border-radius: 7px;
+        color: var(--fp3d-text);
+        background: var(--fp3d-bg2, #16223a);
+        font: inherit;
+      }
       .qm-ring {
         position: relative;
         width: 196px;
@@ -470,9 +591,6 @@ export class Fp3dQuickMenu extends LitElement {
         margin: 6px auto 4px;
         display: grid;
         place-items: center;
-      }
-      .qm-ring-small {
-        height: 110px;
       }
       .qm-at {
         position: absolute;
@@ -647,12 +765,6 @@ export class Fp3dQuickMenu extends LitElement {
       }
     `,
   ];
-}
-
-function kelvinCss(k: number): string {
-  const t = Math.min(1, Math.max(0, (k - 2200) / 4300));
-  const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
-  return `rgb(${mix(255, 200)},${mix(170, 225)},${mix(80, 255)})`;
 }
 
 if (!customElements.get("fp3d-quick-menu")) customElements.define("fp3d-quick-menu", Fp3dQuickMenu);

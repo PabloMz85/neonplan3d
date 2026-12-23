@@ -186,6 +186,7 @@ export function furnitureSymbol(type: string, w: number, d: number): Part[] | ty
     case "lamp_panel":
       return [rect(-w / 2 + 0.03, -d / 2 + 0.03, w / 2 - 0.03, d / 2 - 0.03, "fp3d-sym-fill")];
     case "lamp_uplight":
+    case "lamp_led_uplight":
     case "lamp_ceiling":
     case "lamp_pendant":
     case "lamp_floor":
