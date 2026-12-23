@@ -17,6 +17,7 @@ export interface PartBind {
   kind: BindKind;
   /** "open": the edge it turns about (default left); "spin": the axis (default upright). */
   hinge?: "left" | "right" | "top" | "bottom";
+  /** "slide" follows depth by default, or width for axis x. */
   axis?: "x" | "y" | "z";
   amount?: number;
 }
@@ -51,7 +52,7 @@ export function hasLiveParts(item: { parts: readonly { bind?: PartBind }[] } | n
 
 /** An unlinked printed piece starts empty; other live parts show their authored rest pose. */
 export function unlinkedLiveValue(type: string, bind: PartBind): number {
-  return type === PRINTER_TYPE && bind.kind === "level" && bind.slot === "progress" ? 0 : NaN;
+  return (type === PRINTER_TYPE || type === "pack:plan:pablomz.open_garage_enclosed_printer") && bind.kind === "level" && bind.slot === "progress" ? 0 : NaN;
 }
 
 const ON = /^(on|open|opening|true|home|playing|heat|cool|heat_cool|auto|dry|fan_only|cleaning|printing|running|charging|active|ok|online|connected|detected)$/i;
@@ -76,6 +77,7 @@ export function bindValue(kind: BindKind, st: HassEntity | undefined): number {
   const state = String(st.state ?? "");
   if (kind === "blink") {
     if (BAD.test(state)) return -1;
+    if (st.entity_id.startsWith("lock.")) return state === "locked" ? 1 : 0;
     // a problem sensor that reports a problem
     if (st.attributes?.device_class === "problem" && state === "on") return -1;
     if (ON.test(state)) return 1;

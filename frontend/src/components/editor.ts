@@ -177,10 +177,9 @@ import { planLabel } from "./plan-picker.ts";
 import { deleteDiagnostics, getDiagnostics, setDiagnostics, type DiagnosticsStatus } from "../api.ts";
 import { load3d } from "../load3d.ts";
 import "./library.ts";
-import { basicTypes, buildIndex, roomKindOf, shopText, type LibraryEntry, type Previews } from "../library-index.ts";
+import { basicTypes, buildIndex, roomKindOf, type LibraryEntry } from "../library-index.ts";
 import { customLibraryItem, customLibraryPack, MAX_CUSTOM_PLAN_ITEMS } from "../custom-library.ts";
 import { customModelFileLimit, customModelFormat, parseCustomModelFile } from "../custom-model-import.ts";
-import { getPreviews } from "../api.ts";
 import { EXTRA_SHAPES, packsVersion as libPacksVersion, type PackItem } from "../packs.ts";
 import type { WallMode } from "../viewer/viewer3d.ts";
 import { furnitureName } from "../furniture-names.ts";
@@ -5506,7 +5505,7 @@ export class Fp3dEditor extends LitElement {
     // stairs reach up to the next floor
     const above = this._doc.floors.filter((f) => f.elevation > floor.elevation).sort((p, q) => p.elevation - q.elevation)[0];
     // … a pack's stairs too (the ones that open the floor above): they came 3.8 m tall whatever the storey (#1229)
-    const stairs = STAIR_TYPES.has(type) || !!packItem(type)?.hole;
+    const stairs = STAIR_TYPES.has(type) || !!(custom ?? packItem(type))?.hole;
     const h = stairs ? round(above ? above.elevation - floor.elevation : floor.height + 0.25) : h0;
     const room = this.room;
     const [x, z] = room ? centroid(room.points) : this.toWorld(this._size.w / 2, this._size.h / 2);
@@ -12824,7 +12823,7 @@ export class Fp3dEditor extends LitElement {
       ${isElectric(f.type) ? this.renderFurnitureLinks(f) : !NO_STATE_TYPES.has(f.type) ? html`<div class="fp3d-form fp3d-links">${this.renderStateLinks(f)}</div>` : nothing} ${GANG_TYPES.has(f.type) ? this.renderGangsForm(f) : nothing} ${TECH_TYPES.has(f.type) ? this.renderTechForm(f) : nothing} ${f.type === "parking" ? this.renderParkingForm(f) : nothing} ${f.type === "neon_sign" ? this.renderSignForm(f) : nothing} ${f.type === "waste_bin" || f.type === "mailbox" ? this.renderHouseholdForm(f) : this.renderHouseholdExtras(f)}
       ${this.renderShowIf(f)}
       ${this.renderModuleFurnitureFields(f)}
-      ${f.type.startsWith("pack:mastershort.vehicles:") && this.isAdmin
+      ${(f.type.startsWith("pack:mastershort.vehicles:") || (f.type.startsWith("pack:plan:") && packItem(f.type)?.vehicle)) && this.isAdmin
         ? html`<section>
             <p class="fp3d-sub">${this.t("vehicle_to_spot_hint")}</p>
             <div class="fp3d-actions"><button class="fp3d-btn fp3d-primary" @click=${() => this.vehicleToSpot(f)}>🅿 ${this.t("vehicle_to_spot")}</button></div>
@@ -13970,7 +13969,10 @@ export class Fp3dEditor extends LitElement {
   private renderParkingForm(f: Furniture) {
     const admin = this.isAdmin;
     const lang = this.hass?.language ?? "en";
-    const vehicles = (this.packs ?? []).flatMap((p) => p.items.filter((it) => it.vehicle).map((it) => ({ id: packType(p.id, it.id), label: `${packItemName(it, lang)} · ${packName(p, lang)}` })));
+    const vehicles = [
+      ...(this.packs ?? []).flatMap((p) => p.items.filter((it) => it.vehicle).map((it) => ({ id: packType(p.id, it.id), label: `${packItemName(it, lang)} · ${packName(p, lang)}` }))),
+      ...Object.values(this._doc?.settings.items ?? {}).filter((it) => it.vehicle).map((it) => ({ id: packType("plan", it.id), label: packItemName(it, lang) })),
+    ];
     // presence: GPS trackers (a car's own integration, a phone) before the many network trackers of a router (#227)
     const rank = (id: string) => {
       if (!id.startsWith("device_tracker.")) return 1;
@@ -14243,35 +14245,6 @@ export class Fp3dEditor extends LitElement {
   }
 
   private libIndex: { key: string; entries: LibraryEntry[] } | null = null;
-  /** The shop's furniture previews (asked once when the library is first shown; null until then or without the shop). */
-  private libPreviews: Previews | null = null;
-  private libPreviewsAsked = false;
-
-  private askPreviews(): void {
-    if (this.libPreviewsAsked || !this.hass || !this.isAdmin) return;
-    this.libPreviewsAsked = true;
-    getPreviews(this.hass)
-      .then((p) => {
-        if (!p.items.length) return;
-        this.libPreviews = p;
-        this.libIndex = null;
-        this.requestUpdate();
-      })
-      .catch(() => {
-        // an older integration or no shop: the library stays as it is
-      });
-  }
-
-  /** The shop's bundle for the locked cards (name, price, page in the viewer's language). */
-  private libBundle(lang: string): { name: string; price: string; url: string } | null {
-    const b = this.libPreviews?.bundle;
-    if (!b) return null;
-    const name = shopText(b.name, lang);
-    const price = shopText(b.price, lang);
-    const url = shopText(b.url, lang);
-    return name && price && url ? { name, price, url } : null;
-  }
-
   /** The library's index, built once per language and pack state. */
   private libraryEntries(lang: string): LibraryEntry[] {
     // the smart fridge is exclusive: an installed pack with the feature "fridge_smart", or Haushalt Pro, offers it
@@ -14280,7 +14253,7 @@ export class Fp3dEditor extends LitElement {
     const mods = this.hass ? moduleLibraryEntries(this.editorHost()) : [];
     const custom = customLibraryPack(this._doc.settings.items, this.t("lib_kind_mine"));
     const catalog = custom.items.map(({ parts, ...item }) => [item.id, item.name, item.size, item.group, item.room, item.tags, item.family, item.variant, item.electric, item.light, hasLiveParts({ parts })]);
-    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${this.libPreviews?.items.length ?? 0}|${mods.map((m) => m.label + m.picture)}|${JSON.stringify(catalog)}`;
+    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${mods.map((m) => m.label + m.picture)}|${JSON.stringify(catalog)}`;
     if (this.libIndex?.key === key) return this.libIndex.entries;
     const own = mods.map((m): LibraryEntry => {
       // (the picture in the key: a piece built in a module's workshop gets a new picture with every change)
@@ -14295,7 +14268,6 @@ export class Fp3dEditor extends LitElement {
       basicNameEn: (t) => translate(EN_HASS, `furn_${t}` as I18nKey),
       kindName: (k) => this.t(`lib_kind_${k}` as I18nKey),
       size: furnitureSize,
-      previews: this.libPreviews,
     }));
     this.libIndex = { key, entries };
     return entries;
@@ -14366,7 +14338,6 @@ export class Fp3dEditor extends LitElement {
   private renderFurnitureLibrary() {
     const room = this.room;
     const lang = this.hass?.language ?? "en";
-    this.askPreviews();
     return html`<section>
       <h3>${this.t("furniture_add")}</h3>
       <p class="fp3d-sub">${room ? this.t("furniture_into", { room: room.name }) : this.t("furniture_pick_room")}</p>
@@ -14383,7 +14354,6 @@ export class Fp3dEditor extends LitElement {
         .admin=${this.isAdmin}
         .t=${(k: string, v?: Record<string, string | number>) => this.t(k as I18nKey, v)}
         .thumb=${this.libraryThumb}
-        .bundle=${this.libBundle(lang)}
         @library-add=${(e: CustomEvent<{ type: string; mirror?: boolean }>) => this.addFurniture(e.detail.type, !!e.detail.mirror)}
         @library-preview=${(e: CustomEvent<{ type: string | null; element: HTMLElement | null }>) => {
           if (e.detail.type && e.detail.element) void this.showPreview(e.detail.type, e.detail.element);
