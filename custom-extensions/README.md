@@ -85,3 +85,7 @@ The next collection contains 13 original homelab and workshop models. In **Edito
 The user tested and approved all 13 homelab models in the local preview.
 
 The winter collection contains 11 original models. In **Editor → Furniture**, search for **invierno abierto** or **open winter**. The trees, window star, garlands, candle arch, wreath and reindeer can follow a linked Home Assistant light or switch. The Advent wreath uses the built-in calendar to choose the number of candles.
+
+The user tested and approved all 11 winter models in the local preview.
+
+The Halloween collection contains 13 original models. In **Editor → Furniture**, search for **halloween abierto** or **open halloween**. The carved pumpkin, cauldron, candelabra and orange lights can follow a linked Home Assistant light or switch.

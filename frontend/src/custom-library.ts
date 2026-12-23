@@ -2,10 +2,11 @@ import { printerModel } from "../../custom-extensions/printer.mjs";
 import { isCustomObject } from "./custom-object.ts";
 import { openFrames } from "./open-frames.ts";
 import { openHomelab } from "./open-homelab.ts";
+import { openHalloween } from "./open-halloween.ts";
 import { openWinter } from "./open-winter.ts";
 import { packType, type FurniturePack, type PackItem } from "./packs.ts";
 
-const models = [printerModel(), ...openFrames, ...openHomelab, ...openWinter];
+const models = [printerModel(), ...openFrames, ...openHomelab, ...openWinter, ...openHalloween];
 const byType = new Map(models.map((item) => [packType("plan", item.id), item]));
 
 export const MAX_CUSTOM_PLAN_ITEMS = 80;
