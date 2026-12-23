@@ -12824,7 +12824,7 @@ export class Fp3dEditor extends LitElement {
       ${isElectric(f.type) ? this.renderFurnitureLinks(f) : !NO_STATE_TYPES.has(f.type) ? html`<div class="fp3d-form fp3d-links">${this.renderStateLinks(f)}</div>` : nothing} ${GANG_TYPES.has(f.type) ? this.renderGangsForm(f) : nothing} ${TECH_TYPES.has(f.type) ? this.renderTechForm(f) : nothing} ${f.type === "parking" ? this.renderParkingForm(f) : nothing} ${f.type === "neon_sign" ? this.renderSignForm(f) : nothing} ${f.type === "waste_bin" || f.type === "mailbox" ? this.renderHouseholdForm(f) : this.renderHouseholdExtras(f)}
       ${this.renderShowIf(f)}
       ${this.renderModuleFurnitureFields(f)}
-      ${f.type.startsWith("pack:mastershort.vehicles:") && this.isAdmin
+      ${(f.type.startsWith("pack:mastershort.vehicles:") || (f.type.startsWith("pack:plan:") && packItem(f.type)?.vehicle)) && this.isAdmin
         ? html`<section>
             <p class="fp3d-sub">${this.t("vehicle_to_spot_hint")}</p>
             <div class="fp3d-actions"><button class="fp3d-btn fp3d-primary" @click=${() => this.vehicleToSpot(f)}>🅿 ${this.t("vehicle_to_spot")}</button></div>
@@ -13970,7 +13970,10 @@ export class Fp3dEditor extends LitElement {
   private renderParkingForm(f: Furniture) {
     const admin = this.isAdmin;
     const lang = this.hass?.language ?? "en";
-    const vehicles = (this.packs ?? []).flatMap((p) => p.items.filter((it) => it.vehicle).map((it) => ({ id: packType(p.id, it.id), label: `${packItemName(it, lang)} · ${packName(p, lang)}` })));
+    const vehicles = [
+      ...(this.packs ?? []).flatMap((p) => p.items.filter((it) => it.vehicle).map((it) => ({ id: packType(p.id, it.id), label: `${packItemName(it, lang)} · ${packName(p, lang)}` }))),
+      ...Object.values(this._doc?.settings.items ?? {}).filter((it) => it.vehicle).map((it) => ({ id: packType("plan", it.id), label: packItemName(it, lang) })),
+    ];
     // presence: GPS trackers (a car's own integration, a phone) before the many network trackers of a router (#227)
     const rank = (id: string) => {
       if (!id.startsWith("device_tracker.")) return 1;

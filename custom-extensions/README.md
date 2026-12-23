@@ -89,3 +89,7 @@ The winter collection contains 11 original models. In **Editor → Furniture**, 
 The user tested and approved all 11 winter models in the local preview.
 
 The Halloween collection contains 13 original models. In **Editor → Furniture**, search for **halloween abierto** or **open halloween**. The carved pumpkin, cauldron, candelabra and orange lights can follow a linked Home Assistant light or switch.
+
+The user tested and approved all 13 Halloween models in the local preview.
+
+The open vehicle collection contains 15 original models, including city cars, a pickup, vans, three recreational vehicles and a utility trailer. In **Editor → Furniture**, search for **vehículos abiertos** or **open vehicles**. Models are stored in the plan when placed and can be assigned to parking spots from the furniture inspector.

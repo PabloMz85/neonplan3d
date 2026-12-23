@@ -6,7 +6,7 @@ export function box(x: number, z: number, y: number, w: number, d: number, h: nu
   return { shape: "box", x, z, y, w, d, h, color };
 }
 
-export function disk(x: number, z: number, y: number, w: number, d: number, h: number, color: string, axis: "y" | "z" = "y"): PackPart {
+export function disk(x: number, z: number, y: number, w: number, d: number, h: number, color: string, axis: "x" | "y" | "z" = "y"): PackPart {
   return { ...box(x, z, y, w, d, h, color), shape: "cyl", axis };
 }
 
