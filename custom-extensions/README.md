@@ -113,3 +113,7 @@ The open garage and workshop collection contains 44 original models, including w
 The user tested and approved all 44 garage and workshop models in the local preview.
 
 The open utility collection contains 46 original models, including laundry furnishings, water and heating equipment, meter cabinets, home batteries, EV chargers, and network racks. In **Editor → Furniture**, search for **lavadero abierto** or **open utility**. Linked Home Assistant entities can drive the fans, level gauges, leak alarm, and equipment status indicators. The two damp-room fixtures follow linked lights.
+
+The user tested and approved all 46 utility models in the local preview.
+
+The open balcony and small-spaces collection contains 47 original models, including compact seating, planters, a mini greenhouse, solar panels, parasols, kitchenettes and wall beds. In **Editor → Furniture**, search for **balcón abierto** or **open balcony**. The greenhouse door and extendable console can follow linked contacts. Battery gauges and solar indicators follow linked entities, as do the string lights and heater indicators.
