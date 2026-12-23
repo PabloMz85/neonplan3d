@@ -77,3 +77,7 @@ The panel shows the current light level and offers power, brightness, custom col
 The public preview inventory contains 1,257 entries across 24 collections. These entries are the comparison inventory for original open models. Which entries are locked on a particular installation depends on its installed collections.
 
 The first collection contains 11 original frames: six portrait and landscape sizes, a square frame, a poster frame, a tabletop frame with artwork, and two digital frames. In **Editor → Furniture**, search for **marco abierto** or **open frame**. Placed frames are stored with the plan. The digital frames use NeonPlan's existing media entity linking.
+
+The user tested and approved all 11 frames in the local preview.
+
+The next collection contains 13 original homelab and workshop models. In **Editor → Furniture**, search for **homelab abierto** or **open homelab**. Indicators can follow linked entities, the mini rack can animate its door, the UPS has a charge indicator, and the printer shelf can show the status of three independent printers.
