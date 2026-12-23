@@ -1,17 +1,8 @@
-import { printerModel } from "../../custom-extensions/printer.mjs";
 import { isCustomObject } from "./custom-object.ts";
-import { openArchitecture } from "./open-architecture.ts";
-import { openFitness } from "./open-fitness.ts";
-import { openFrames } from "./open-frames.ts";
-import { openHomelab } from "./open-homelab.ts";
-import { openHalloween } from "./open-halloween.ts";
-import { openPets } from "./open-pets.ts";
-import { openVehicles } from "./open-vehicles.ts";
-import { openWinter } from "./open-winter.ts";
+import { openCatalog } from "./open-catalog.ts";
 import { packType, type FurniturePack, type PackItem } from "./packs.ts";
 
-const models = [printerModel(), ...openFrames, ...openHomelab, ...openWinter, ...openHalloween, ...openVehicles, ...openPets, ...openFitness, ...openArchitecture];
-const byType = new Map(models.map((item) => [packType("plan", item.id), item]));
+const byType = new Map(openCatalog.map((item) => [packType("plan", item.id), item]));
 
 export const MAX_CUSTOM_PLAN_ITEMS = 80;
 
@@ -30,7 +21,7 @@ export function customLibraryPack(items: Record<string, PackItem> | null | undef
     licensee: null,
     items: [
       ...Object.values(items ?? {}).filter((item) => isCustomObject(packType("plan", item.id))),
-      ...(full ? [] : models.filter((model) => !items?.[model.id])),
+      ...(full ? [] : openCatalog.filter((model) => !items?.[model.id])),
     ],
   };
 }

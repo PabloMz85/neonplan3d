@@ -52,7 +52,7 @@ export function hasLiveParts(item: { parts: readonly { bind?: PartBind }[] } | n
 
 /** An unlinked printed piece starts empty; other live parts show their authored rest pose. */
 export function unlinkedLiveValue(type: string, bind: PartBind): number {
-  return type === PRINTER_TYPE && bind.kind === "level" && bind.slot === "progress" ? 0 : NaN;
+  return (type === PRINTER_TYPE || type === "pack:plan:pablomz.open_garage_enclosed_printer") && bind.kind === "level" && bind.slot === "progress" ? 0 : NaN;
 }
 
 const ON = /^(on|open|opening|true|home|playing|heat|cool|heat_cool|auto|dry|fan_only|cleaning|printing|running|charging|active|ok|online|connected|detected)$/i;

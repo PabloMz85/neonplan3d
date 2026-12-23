@@ -105,3 +105,7 @@ The open fitness collection contains 32 original models, including cardio machin
 The user tested and approved all 32 fitness models in the local preview.
 
 The open architecture collection contains 38 original furnishings, including columns, beams, ceiling coffers, partitions, doors, niches, fireplaces, platforms, and window seats. In **Editor → Furniture**, search for **arquitectura abierta** or **open architecture**. Curtains, doors, and motorised skylights can follow a compatible cover or opening sensor, drawers can follow a contact sensor, and illuminated pieces can follow a linked Home Assistant light. The arch, bay window, niches and skylights are placeable models and need their openings configured separately in the plan.
+
+The user tested and approved all 38 architecture models in the local preview.
+
+The open garage and workshop collection contains 44 original models, including workbenches, storage, tools, appliances, two-wheelers, chargers, workshop lights, and parking accessories. In **Editor → Furniture**, search for **garaje abierto** or **open garage**. The enclosed printer uses the existing printing and progress links, the garage door opener follows a cover, and the parking signal has three independent light inputs. The ceiling lights and tripod work light can follow a linked Home Assistant light.
