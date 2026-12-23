@@ -57,15 +57,19 @@ const cardEditorConfig = { ...common, entryPoints: ["src/card-editor.ts"], outfi
 const version = JSON.parse(readFileSync("../custom_components/neonplan3d/manifest.json", "utf8")).version;
 // Keep the growing open furniture catalogue separate from the editor code. Its hashed URL follows the editor's build.
 const homeCatalogConfig = { ...common, entryPoints: ["src/open-home-catalog.ts"], outfile: `${out}/neonplan3d-catalog-home.js` };
+const extraCatalogConfig = { ...common, entryPoints: ["src/open-extra-catalog.ts"], outfile: `${out}/neonplan3d-catalog-extra.js` };
 const catalogImport = (filter, asset, hash) => ({
   name: `catalog-import-${asset}`,
   setup(b) {
     b.onResolve({ filter }, () => ({ path: `./${asset}.js?v=${hash}`, external: true }));
   },
 });
-const catalogConfig = (homeHash) => ({
+const catalogConfig = (homeHash, extraHash) => ({
   ...common, entryPoints: ["src/open-catalog.ts"], outfile: `${out}/neonplan3d-catalog.js`,
-  plugins: [catalogImport(/^\.\/open-home-catalog\.ts$/, "neonplan3d-catalog-home", homeHash)],
+  plugins: [
+    catalogImport(/^\.\/open-home-catalog\.ts$/, "neonplan3d-catalog-home", homeHash),
+    catalogImport(/^\.\/open-extra-catalog\.ts$/, "neonplan3d-catalog-extra", extraHash),
+  ],
 });
 // the editor is only needed by admins who open it, so it is a bundle of its own as well
 // (it draws furniture previews with the 3D bundle, so it knows that bundle's hash too; card templates use the card editor)
@@ -219,12 +223,12 @@ function copyFonts() {
 // 3D 928 KB on 2026-11-21: a finger or the mouse on a pin, a name or a glass card turns and zooms the house (#1248, #1271)
 // 3D 940 KB on 2026-11-23: the fixes of 4.0.2 (camera cones over steps, a terrace's row on the map, robots across floors)
 // locate 170 KB on 2026-11-25: it carries the wall maths of the plan, which grew by the rule for walls in line (#1326) – it had stood at 160.0
-const BUDGET = { "neonplan3d.js": 870 * 1024, "neonplan3d-fun.js": 40 * 1024, "neonplan3d-voice.js": 60 * 1024, "neonplan3d-locate.js": 170 * 1024, "neonplan3d-osm.js": 20 * 1024, "neonplan3d-timetravel.js": 120 * 1024, "neonplan3d-3d.js": 940 * 1024, "neonplan3d-editor.js": 1160 * 1024, "neonplan3d-card-editor.js": 340 * 1024, "neonplan3d-catalog.js": 180 * 1024, "neonplan3d-catalog-home.js": 180 * 1024 };
+const BUDGET = { "neonplan3d.js": 870 * 1024, "neonplan3d-fun.js": 40 * 1024, "neonplan3d-voice.js": 60 * 1024, "neonplan3d-locate.js": 170 * 1024, "neonplan3d-osm.js": 20 * 1024, "neonplan3d-timetravel.js": 120 * 1024, "neonplan3d-3d.js": 940 * 1024, "neonplan3d-editor.js": 1160 * 1024, "neonplan3d-card-editor.js": 340 * 1024, "neonplan3d-catalog.js": 180 * 1024, "neonplan3d-catalog-home.js": 180 * 1024, "neonplan3d-catalog-extra.js": 225 * 1024 };
 
 copyFonts();
 if (watch) {
   // in watch mode the hash is not tracked; a dev reload fetches the bundle anyway
-  for (const c of [viewerConfig, homeCatalogConfig, catalogConfig("dev"), editorConfig("dev", "dev", "dev", "dev", "dev"), cardEditorConfig, timeTravelConfig, funConfig, voiceConfig, locateConfig, osmConfig, mainConfig("dev", "dev", "dev", "dev", "dev", "dev", "dev")]) await (await context(c)).watch();
+  for (const c of [viewerConfig, homeCatalogConfig, extraCatalogConfig, catalogConfig("dev", "dev"), editorConfig("dev", "dev", "dev", "dev", "dev"), cardEditorConfig, timeTravelConfig, funConfig, voiceConfig, locateConfig, osmConfig, mainConfig("dev", "dev", "dev", "dev", "dev", "dev", "dev")]) await (await context(c)).watch();
 } else {
   clearViewerChunks();
   const viewer = await build(viewerConfig);
@@ -232,7 +236,8 @@ if (watch) {
   await build(osmConfig);
   await build(cardEditorConfig);
   await build(homeCatalogConfig);
-  const catalog = catalogConfig(hashOf(homeCatalogConfig.outfile));
+  await build(extraCatalogConfig);
+  const catalog = catalogConfig(hashOf(homeCatalogConfig.outfile), hashOf(extraCatalogConfig.outfile));
   await build(catalog);
   const editor = editorConfig(hashOf(VIEWER_OUT), hashOf(locateConfig.outfile), hashOf(cardEditorConfig.outfile), hashOf(osmConfig.outfile), hashOf(catalog.outfile));
   await build(editor);
