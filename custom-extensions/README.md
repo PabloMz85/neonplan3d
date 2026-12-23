@@ -59,8 +59,8 @@ In a separate Home Assistant test instance, the printer inspector followed the j
 - On the main Home Assistant instance, the user confirmed that 4.3.6 preserved the plans and displayed OctoPrint status and progress. The user also confirmed that **Marketplace → Installed → NeonPlan 3D → View source code** points to `PabloMz85/neonplan3d`.
 - The next release will verify delivery of a new stable version from the fork through **Settings → Updates**.
 
-## LED light controls and floor lamp
+## LED light controls
 
-In the editor, add **LED bowl floor lamp** from **Furniture → Lights** and link a Home Assistant light entity. Tap the lamp in 3D to open its controls. For other light fixtures, hold the light in 3D. A custom model linked to a light also has a **Light controls** button in its inspector.
+In the editor, link a Home Assistant light entity to any light fixture, including the existing **Floor lamp**. Tap a light fixture or its pin in 3D to open its controls directly, even from outside the room. A custom model linked to a light also has a **Light controls** button in its inspector.
 
-The panel shows the current light level and offers power, brightness, custom colours, presets, colour temperature and effects according to the linked entity's capabilities. The floor lamp's white bowl directs the linked light upwards. To try it with simulated entities, open the preview with `?led-lamp&nopro&lang=es`.
+The panel shows the current light level and offers power, brightness, custom colours, presets, colour temperature and effects according to the linked entity's capabilities. To try it with simulated entities, open the preview with `?led-lamp&nopro&lang=es`.

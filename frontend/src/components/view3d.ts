@@ -3923,7 +3923,7 @@ export class Fp3dView3d extends LitElement {
     const OPEN_BELOW = new Set(["rug", "worktop", "table", "table_round", "coffee_table", "chair", "office_chair", "stool", "bar_stool", "bench", "desk", "robot_vacuum", "parking", "stairwell", "radiator", "ac_unit", "tv_wall", "kitchen_wall", "led_strip"]);
     return floor.furniture
       .filter((m) => {
-        if (OPEN_BELOW.has(m.type) || (m.type.startsWith("lamp_") && m.type !== "lamp_floor" && m.type !== "lamp_uplight" && m.type !== "lamp_led_uplight")) return false;
+        if (OPEN_BELOW.has(m.type) || (m.type.startsWith("lamp_") && m.type !== "lamp_floor" && m.type !== "lamp_uplight")) return false;
         if (m.h < 0.04 || mountBase(floor, m) > 0.12) return false;
         const item = packItem(m.type);
         if (item && (item.hole || /table|desk|chair|stool|bench|rug|carpet|mat$/.test(m.type))) return false;
@@ -4085,7 +4085,6 @@ export class Fp3dView3d extends LitElement {
       fan: Math.max(0.6, H - f.h - 0.25),
       floor: base + f.h + 0.25,
       uplight: base + f.h + 0.25,
-      led_uplight: base + f.h + 0.25,
       table: base + f.h + 0.2,
       wall: base + f.h + 0.2,
       strip: f.upright ? base + f.w + 0.15 : Math.max(0.3, base - 0.2),
@@ -6561,7 +6560,7 @@ export class Fp3dView3d extends LitElement {
     return true;
   }
 
-  private onDeviceTap(entityId: string, x = 0, y = 0): void {
+  private onDeviceTap(entityId: string, x = 0, y = 0, fromSwitch = false): void {
     // trail pins and lamps without a light are drawn, but nothing of Home Assistant stands behind them
     if (entityId.startsWith("trail:") || entityId.startsWith("lamp:")) return;
     if (entityId.startsWith(CUSTOM_OBJECT_TARGET)) return this.openCustomObject(entityId.slice(CUSTOM_OBJECT_TARGET.length));
@@ -6574,7 +6573,7 @@ export class Fp3dView3d extends LitElement {
       const f = this.building?.floors.flatMap((x) => x.furniture).find((x) => x.id === fid);
       if (!f) return;
       const ids = gangEntities(f);
-      if (ids.length === 1) return this.onDeviceTap(ids[0], x, y);
+      if (ids.length === 1) return this.onDeviceTap(ids[0], x, y, true);
       if (ids.length > 1) {
         this._gangMenu = { furnitureId: fid, x, y };
         return;
@@ -6620,8 +6619,8 @@ export class Fp3dView3d extends LitElement {
       return;
     }
     const kind = kindOf(entityId);
-    // blinds have no single on/off: a tap opens their quick menu (up, positions, stop, down); a camera shows its picture
-    if (kind === "cover" || kind === "camera") {
+    // a tap opens the light's controls, the blind's positions, or the camera's picture
+    if ((kind === "light" && !fromSwitch) || kind === "cover" || kind === "camera") {
       this._menu = { entity: entityId, x, y };
       return;
     }

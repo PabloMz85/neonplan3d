@@ -1554,7 +1554,6 @@ export const FURNITURE_TYPES = [
   "lamp_wall",
   "led_strip",
   "lamp_uplight",
-  "lamp_led_uplight",
   "lamp_bollard",
   "lamp_garden",
   "radiator",
@@ -1630,7 +1629,7 @@ export const FURNITURE_TYPES = [
 
 /** Furniture library sections (the editor lists them in this order). */
 export const FURNITURE_GROUPS: Record<string, FurnitureType[]> = {
-  lights: ["lamp_ceiling", "lamp_downlight", "lamp_spot", "lamp_panel", "lamp_pendant", "lamp_fan", "lamp_floor", "lamp_uplight", "lamp_led_uplight", "lamp_table", "lamp_wall", "led_strip", "lamp_bollard", "lamp_garden"],
+  lights: ["lamp_ceiling", "lamp_downlight", "lamp_spot", "lamp_panel", "lamp_pendant", "lamp_fan", "lamp_floor", "lamp_uplight", "lamp_table", "lamp_wall", "led_strip", "lamp_bollard", "lamp_garden"],
   living: ["sofa", "sofa_l", "sofa_u", "armchair", "stool", "coffee_table", "tv_board", "tv_wall", "sideboard", "shelf", "plant", "rug", "neon_sign"],
   dining: ["table", "table_round", "chair", "bench", "corner_bench", "bar_stool"],
   kitchen: ["kitchen", "kitchen_wall", "kitchen_tall", "island", "worktop", "sink", "stove", "dishwasher", "fridge"],
@@ -1662,7 +1661,6 @@ export const LAMP_TYPES = new Set<string>([
   "lamp_pendant",
   "lamp_floor",
   "lamp_uplight",
-  "lamp_led_uplight",
   "lamp_table",
   "lamp_wall",
   "led_strip",
@@ -1964,7 +1962,6 @@ export const FURNITURE_SIZE: Record<FurnitureType, [number, number, number]> = {
   lamp_spot: [0.1, 0.1, 0.14],
   lamp_panel: [0.6, 0.6, 0.03],
   lamp_uplight: [0.35, 0.35, 1.8],
-  lamp_led_uplight: [0.36, 0.36, 1.85],
   lamp_bollard: [0.16, 0.16, 0.8],
   lamp_garden: [0.12, 0.12, 0.3],
   radiator: [1.0, 0.1, 0.6],
@@ -2122,7 +2119,14 @@ export function normalizeBuilding(b: Building): Building {
     f.rooms = f.rooms.map((r) => ({ ...r, panel: r.panel ?? [] }));
     f.ha_floor = f.ha_floor ?? null;
     f.placements = f.placements.map((p) => ({ ...p, mount: p.mount ?? null, rotation: p.rotation ?? 0 }));
-    f.furniture = f.furniture.map((m) => ({ ...m, entity: m.entity ?? null, power: m.power ?? null, ...(m.show_if && !m.show_if.entity ? { show_if: null } : {}) }));
+    f.furniture = f.furniture.map((m) => ({
+      ...m,
+      // Plans saved while testing the 4.3.7 draft use the existing uplight.
+      type: m.type === "lamp_led_uplight" ? "lamp_uplight" : m.type,
+      entity: m.entity ?? null,
+      power: m.power ?? null,
+      ...(m.show_if && !m.show_if.entity ? { show_if: null } : {}),
+    }));
     // lights placed as devices (before lamps existed) become lamps of their mount type
     // (a light turned back into a pin on purpose stays a pin)
     const lights = f.placements.filter((p) => p.entity_id.startsWith("light.") && !p.pin);
@@ -2292,7 +2296,6 @@ export const LAMP_MODEL: Record<string, LampModel> = {
   lamp_spot: "spot",
   lamp_panel: "panel",
   lamp_uplight: "uplight",
-  lamp_led_uplight: "led_uplight",
   lamp_bollard: "bollard",
   lamp_garden: "garden",
   lamp_pendant: "pendant",

@@ -86,11 +86,6 @@
       const printerProgress = params.get("printer-progress");
       if (customPrinter) building = customPrinter.addDemoPrinter(building, { linkProgress: printerProgress !== "none" });
       const ledLamp = params.has("led-lamp") && !params.has("empty");
-      if (ledLamp) {
-        building = structuredClone(building);
-        const lamp = building.floors.flatMap((f) => f.furniture).find((f) => f.entity === "light.studio");
-        if (lamp) Object.assign(lamp, { type: "lamp_led_uplight", w: 0.36, d: 0.36, h: 1.85 });
-      }
       let revision = 1;
       // ?plans: further floor plans (the garden house, a holiday flat); the main plan is `building` above
       const EN_PLAN = { Gartenhaus: "Garden house", Ferienwohnung: "Holiday flat" };
