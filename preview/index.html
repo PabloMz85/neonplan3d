@@ -144,7 +144,7 @@
           // the online demo has no private/ packs: five models of the garden and vehicle packs stand in for them
           for (const pack of DEMO_SHOP_PACKS) if (!importedPacks.some((p) => p.id === pack.id)) importedPacks.push(pack);
         }
-        // ?nopro also drops local feature packs, so the locked look can be seen
+        // ?nopro also drops local feature packs, so the free editor can be tested
         return params.has("nopro") ? importedPacks.filter((p) => !p.features?.length) : importedPacks;
       }
 

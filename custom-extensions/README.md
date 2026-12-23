@@ -126,9 +126,9 @@ The user tested and approved all 49 children's room models in the local preview.
 
 The open dining and hallway collection contains 51 original models, including extendable tables, chairs, buffets, illuminated cabinets, hallway storage and lighting. In **Editor → Furniture**, search for **comedor abierto** or **recibidor abierto**. Linked entities can move the tables and cabinet doors, control the lighting, and show the parcel box lock and doorbell states.
 
-The user asked to complete the remaining collections in one pass, with a manual review once the full catalogue is available. The previously completed dining and hallway collection remains in that final review.
+The user tested and approved all remaining collections in the final manual review.
 
-The open catalogue now covers all 1,257 entries in the 24-collection comparison inventory, plus the standalone open-frame printer. The final 11 collections add 863 models. They use original geometry, with shared model families for variants in size, finish, and configuration. The existing locked entries are still in Furniture.
+The open catalogue now covers all 1,257 entries in the 24-collection comparison inventory, plus the standalone open-frame printer. The final 11 collections add 863 models. They use original geometry, with shared model families for variants in size, finish, and configuration.
 
 | Collection | Models | Spanish search in Editor → Furniture |
 | --- | ---: | --- |
@@ -145,3 +145,5 @@ The open catalogue now covers all 1,257 entries in the 24-collection comparison 
 | Living room | 132 | living abierto |
 
 The Home Assistant plan-item schema accepted all 1,258 definitions. In the Spanish preview with Pro disabled, every model was available and could be placed and stored in the mock plan. Stairs with floor openings took their height from the storey. The browser check rendered 33 representative 3D thumbnails across the last 11 collections. The editor supports up to 80 custom definitions per plan, so a full manual review spans multiple test plans.
+
+After the final approval, Furniture stopped listing locked shop previews. The editor builds the catalogue from built-in models, installed packs, plan models, and modules. Installed packs continue to resolve their original model IDs in existing plans.

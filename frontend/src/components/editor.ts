@@ -177,10 +177,9 @@ import { planLabel } from "./plan-picker.ts";
 import { deleteDiagnostics, getDiagnostics, setDiagnostics, type DiagnosticsStatus } from "../api.ts";
 import { load3d } from "../load3d.ts";
 import "./library.ts";
-import { basicTypes, buildIndex, roomKindOf, shopText, type LibraryEntry, type Previews } from "../library-index.ts";
+import { basicTypes, buildIndex, roomKindOf, type LibraryEntry } from "../library-index.ts";
 import { customLibraryItem, customLibraryPack, MAX_CUSTOM_PLAN_ITEMS } from "../custom-library.ts";
 import { customModelFileLimit, customModelFormat, parseCustomModelFile } from "../custom-model-import.ts";
-import { getPreviews } from "../api.ts";
 import { EXTRA_SHAPES, packsVersion as libPacksVersion, type PackItem } from "../packs.ts";
 import type { WallMode } from "../viewer/viewer3d.ts";
 import { furnitureName } from "../furniture-names.ts";
@@ -14246,35 +14245,6 @@ export class Fp3dEditor extends LitElement {
   }
 
   private libIndex: { key: string; entries: LibraryEntry[] } | null = null;
-  /** The shop's furniture previews (asked once when the library is first shown; null until then or without the shop). */
-  private libPreviews: Previews | null = null;
-  private libPreviewsAsked = false;
-
-  private askPreviews(): void {
-    if (this.libPreviewsAsked || !this.hass || !this.isAdmin) return;
-    this.libPreviewsAsked = true;
-    getPreviews(this.hass)
-      .then((p) => {
-        if (!p.items.length) return;
-        this.libPreviews = p;
-        this.libIndex = null;
-        this.requestUpdate();
-      })
-      .catch(() => {
-        // an older integration or no shop: the library stays as it is
-      });
-  }
-
-  /** The shop's bundle for the locked cards (name, price, page in the viewer's language). */
-  private libBundle(lang: string): { name: string; price: string; url: string } | null {
-    const b = this.libPreviews?.bundle;
-    if (!b) return null;
-    const name = shopText(b.name, lang);
-    const price = shopText(b.price, lang);
-    const url = shopText(b.url, lang);
-    return name && price && url ? { name, price, url } : null;
-  }
-
   /** The library's index, built once per language and pack state. */
   private libraryEntries(lang: string): LibraryEntry[] {
     // the smart fridge is exclusive: an installed pack with the feature "fridge_smart", or Haushalt Pro, offers it
@@ -14283,7 +14253,7 @@ export class Fp3dEditor extends LitElement {
     const mods = this.hass ? moduleLibraryEntries(this.editorHost()) : [];
     const custom = customLibraryPack(this._doc.settings.items, this.t("lib_kind_mine"));
     const catalog = custom.items.map(({ parts, ...item }) => [item.id, item.name, item.size, item.group, item.room, item.tags, item.family, item.variant, item.electric, item.light, hasLiveParts({ parts })]);
-    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${this.libPreviews?.items.length ?? 0}|${mods.map((m) => m.label + m.picture)}|${JSON.stringify(catalog)}`;
+    const key = `${lang}|${libPacksVersion()}|${this.packs?.length ?? 0}|${extra.length}|${mods.map((m) => m.label + m.picture)}|${JSON.stringify(catalog)}`;
     if (this.libIndex?.key === key) return this.libIndex.entries;
     const own = mods.map((m): LibraryEntry => {
       // (the picture in the key: a piece built in a module's workshop gets a new picture with every change)
@@ -14298,7 +14268,6 @@ export class Fp3dEditor extends LitElement {
       basicNameEn: (t) => translate(EN_HASS, `furn_${t}` as I18nKey),
       kindName: (k) => this.t(`lib_kind_${k}` as I18nKey),
       size: furnitureSize,
-      previews: this.libPreviews,
     }));
     this.libIndex = { key, entries };
     return entries;
@@ -14369,7 +14338,6 @@ export class Fp3dEditor extends LitElement {
   private renderFurnitureLibrary() {
     const room = this.room;
     const lang = this.hass?.language ?? "en";
-    this.askPreviews();
     return html`<section>
       <h3>${this.t("furniture_add")}</h3>
       <p class="fp3d-sub">${room ? this.t("furniture_into", { room: room.name }) : this.t("furniture_pick_room")}</p>
@@ -14386,7 +14354,6 @@ export class Fp3dEditor extends LitElement {
         .admin=${this.isAdmin}
         .t=${(k: string, v?: Record<string, string | number>) => this.t(k as I18nKey, v)}
         .thumb=${this.libraryThumb}
-        .bundle=${this.libBundle(lang)}
         @library-add=${(e: CustomEvent<{ type: string; mirror?: boolean }>) => this.addFurniture(e.detail.type, !!e.detail.mirror)}
         @library-preview=${(e: CustomEvent<{ type: string | null; element: HTMLElement | null }>) => {
           if (e.detail.type && e.detail.element) void this.showPreview(e.detail.type, e.detail.element);
