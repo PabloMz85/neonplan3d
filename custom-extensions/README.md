@@ -97,3 +97,7 @@ The open vehicle collection contains 15 original models, including city cars, a 
 The user tested and approved all 15 vehicles in the local preview.
 
 The open pet collection contains 24 original models, including cat furniture, beds, litter boxes, feeding stations, cages, two aquariums and a terrarium. In **Editor → Furniture**, search for **mascotas abiertas** or **open pets**. The tanks can follow a linked Home Assistant light, and the automatic feeder can display a food level from a percentage sensor.
+
+The user tested and approved all 24 pet models in the local preview.
+
+The open fitness collection contains 32 original models, including cardio machines, free weights and racks, wall bars, mirrors, and four wellness cabins. In **Editor → Furniture**, search for **fitness abierto** or **open fitness**. Screens follow the playback state of a linked media player, and the cabin light and heater indicators follow independently linked Home Assistant entities.
