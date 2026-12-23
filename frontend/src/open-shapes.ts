@@ -31,3 +31,22 @@ export function stroke([x1, y1]: Point, [x2, y2]: Point, z: number, depth: numbe
   const ny = (x2 - x1) * width / (2 * length);
   return outline([[x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x2 - nx, y2 - ny], [x2 + nx, y2 + ny]], z, depth, color);
 }
+
+export type Vertex = [number, number, number];
+export type Triangle = [Vertex, Vertex, Vertex];
+
+export function meshSurface(faces: Triangle[], color: string): PackPart {
+  // Flat surfaces are visible from either side. Use a single pack mesh per colour.
+  let verts = "";
+  let indices = "";
+  const word = (n: number) => String.fromCharCode(n & 255, n >>> 8);
+  let index = 0;
+  for (const tri of faces) {
+    for (const [x, y, z] of tri) {
+      for (const value of [x + 0.5, y, z + 0.5]) verts += word(Math.round(value * 65535));
+    }
+    for (const corner of [0, 1, 2, 0, 2, 1]) indices += word(index + corner);
+    index += 3;
+  }
+  return { ...box(0, 0, 0, 1, 1, 1, color), shape: "mesh", mesh: { v: btoa(verts), i: btoa(indices) } };
+}

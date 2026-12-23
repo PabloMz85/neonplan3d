@@ -117,3 +117,7 @@ The open utility collection contains 46 original models, including laundry furni
 The user tested and approved all 46 utility models in the local preview.
 
 The open balcony and small-spaces collection contains 47 original models, including compact seating, planters, a mini greenhouse, solar panels, parasols, kitchenettes and wall beds. In **Editor → Furniture**, search for **balcón abierto** or **open balcony**. The greenhouse door and extendable console can follow linked contacts. Battery gauges and solar indicators follow linked entities, as do the string lights and heater indicators.
+
+The user tested and approved all 47 balcony and small-spaces models in the local preview.
+
+The open children's room collection contains 49 original models, including beds and cribs, toy storage, play structures, lamps, baby monitors and an air purifier. In **Editor → Furniture**, search for **infantil abierto** or **open kids**. Linked contacts move the wardrobe door and toy chest lid, and linked lights, device states and filter readings update the corresponding models. The baby monitors represent their devices and show a linked status.

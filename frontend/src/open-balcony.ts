@@ -1,5 +1,5 @@
 import type { PackSlot, PartBind } from "./live-parts.ts";
-import { box, disk, outline, stroke, type Point } from "./open-shapes.ts";
+import { box, disk, outline, stroke, meshSurface, type Point, type Triangle, type Vertex } from "./open-shapes.ts";
 import type { PackItem, PackPart } from "./packs.ts";
 
 const olive = "#6c8269";
@@ -46,25 +46,6 @@ function side(from: Point, to: Point, x: number, width: number, thickness: numbe
 
 function bound(parts: PackPart[], bind: PartBind): PackPart[] {
   return parts.map(part => ({ ...part, bind }));
-}
-
-type Vertex = [number, number, number];
-type Triangle = [Vertex, Vertex, Vertex];
-
-function surface(faces: Triangle[], color: string): PackPart {
-  // Flat fabric and panel glazing are visible from either side. Use a single pack mesh per colour.
-  let verts = "";
-  let indices = "";
-  const word = (n: number) => String.fromCharCode(n & 255, n >>> 8);
-  let index = 0;
-  for (const tri of faces) {
-    for (const [x, y, z] of tri) {
-      for (const value of [x + 0.5, y, z + 0.5]) verts += word(Math.round(value * 65535));
-    }
-    for (const corner of [0, 1, 2, 0, 2, 1]) indices += word(index + corner);
-    index += 3;
-  }
-  return { ...box(0, 0, 0, 1, 1, 1, color), shape: "mesh", mesh: { v: btoa(verts), i: btoa(indices) } };
 }
 
 function slanted(near: number, far: number, bottom: number, top: number, x0: number, x1: number): Triangle[] {
@@ -273,8 +254,8 @@ function greenhouse(): PackPart[] {
       side([0, 0.979], [0.453, 0.844], x, 0.047, 0.043, graphite),
     ]),
     box(0, 0, 0.949, 0.964, 0.044, 0.048, zinc),
-    surface(slanted(-0.434, 0, 0.856, 0.974, -0.442, 0.442), "#96b7b2"),
-    surface(slanted(0.434, 0, 0.856, 0.974, -0.442, 0.442), "#b6cac3"),
+    meshSurface(slanted(-0.434, 0, 0.856, 0.974, -0.442, 0.442), "#96b7b2"),
+    meshSurface(slanted(0.434, 0, 0.856, 0.974, -0.442, 0.442), "#b6cac3"),
     ...[0.067, 0.329, 0.592].flatMap((y, row) => [-0.239, 0.17].flatMap(x => [
       ...planter(x, 0.034, y, 0.26, 0.44, 0.079, row === 0 ? oak : clay),
       ...foliage(x, 0.011, y + 0.095, 0.298, 0.11, row === 2),
@@ -305,8 +286,8 @@ function solar(count: number, tilt: boolean): PackPart[] {
         side([-0.349, 0.042], [-0.36, 0.849], x, 0.064, 0.054, graphite),
         side([near, bottom], [far, top], x * 1.095, 0.033, 0.061, zinc),
       ]),
-      surface(slanted(near + 0.014, far - 0.01, bottom - 0.019, top - 0.018, -0.466, 0.466), zinc),
-      ...[0, 1].map(shade => surface(Array.from({ length: rows }, (_, row) =>
+      meshSurface(slanted(near + 0.014, far - 0.01, bottom - 0.019, top - 0.018, -0.466, 0.466), zinc),
+      ...[0, 1].map(shade => meshSurface(Array.from({ length: rows }, (_, row) =>
         Array.from({ length: 10 }, (_, col) => {
           if ((row + col) % 2 !== shade) return [];
           return slanted(rowZ(row + 0.05), rowZ(row + 0.95), rowY(row + 0.05), rowY(row + 0.95),
@@ -389,7 +370,7 @@ function parasol(half: boolean): PackPart[] {
     disk(0, pole + 0.009, 0.562, 0.047, 0.049, 0.039, graphite),
     box(0.028, pole + 0.014, 0.57, 0.053, 0.028, 0.018, zinc),
     disk(0, pole, 0.959, 0.045, 0.059, 0.04, pine),
-    ...[0, 1].map(t => surface(panels.filter((_, i) => i % 2 === t).flat(), half ? (t ? "#c9aa89" : sand) : (t ? "#84a39a" : "#dce1cb"))),
+    ...[0, 1].map(t => meshSurface(panels.filter((_, i) => i % 2 === t).flat(), half ? (t ? "#c9aa89" : sand) : (t ? "#84a39a" : "#dce1cb"))),
   ];
 }
 
