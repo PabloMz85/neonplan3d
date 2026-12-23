@@ -67,7 +67,10 @@ function cornerSeating(w: number, d: number, u: boolean): Part[] {
 }
 
 /** Symbol parts for a furniture type of size w × d (metres). */
-export function furnitureSymbol(type: string, w: number, d: number): Part[] | typeof nothing {
+export function furnitureSymbol(type: string, w: number, d: number, variant?: string | null): Part[] | typeof nothing {
+  if (type === "lamp_floor" && variant === "square") {
+    return [rect(-w * 0.45, -d * 0.45, w * 0.45, d * 0.45, "fp3d-sym-fill"), circle(0, 0, Math.min(w, d) * 0.15)];
+  }
   switch (type) {
     case "sofa":
       return seating(w, d, Math.max(1, Math.round((w - 0.4) / 0.62)), true);

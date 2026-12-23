@@ -2119,7 +2119,14 @@ export function normalizeBuilding(b: Building): Building {
     f.rooms = f.rooms.map((r) => ({ ...r, panel: r.panel ?? [] }));
     f.ha_floor = f.ha_floor ?? null;
     f.placements = f.placements.map((p) => ({ ...p, mount: p.mount ?? null, rotation: p.rotation ?? 0 }));
-    f.furniture = f.furniture.map((m) => ({ ...m, entity: m.entity ?? null, power: m.power ?? null, ...(m.show_if && !m.show_if.entity ? { show_if: null } : {}) }));
+    f.furniture = f.furniture.map((m) => ({
+      ...m,
+      // The bowl model from the 4.3.7 draft is now a design of the floor lamp.
+      ...(m.type === "lamp_led_uplight" ? { type: "lamp_floor", variant: "round" } : {}),
+      entity: m.entity ?? null,
+      power: m.power ?? null,
+      ...(m.show_if && !m.show_if.entity ? { show_if: null } : {}),
+    }));
     // lights placed as devices (before lamps existed) become lamps of their mount type
     // (a light turned back into a pin on purpose stays a pin)
     const lights = f.placements.filter((p) => p.entity_id.startsWith("light.") && !p.pin);

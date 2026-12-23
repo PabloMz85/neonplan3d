@@ -5998,7 +5998,15 @@ export class Fp3dView3d extends LitElement {
         <header><b>${title}</b><button class="fp3d-sheet-x" autofocus aria-label=${t("close")} @click=${() => this.closeCustomObject()}>✕</button></header>
         ${rows.length ? html`<dl class="fp3d-object-rows">
           ${rows.map(({ label, entity, level }) => html`<dt>${label}${entity ? html`<small>${entityName(hass, entity)}</small>` : nothing}</dt>
-            <dd>${renderedState(entity, level)}</dd>`)}
+            <dd>${renderedState(entity, level)}
+              ${!this.ro && entity?.startsWith("light.") && hass.states[entity]
+                ? html`<button class="fp3d-chip" @click=${(e: MouseEvent) => {
+                    const stage = this.renderRoot.querySelector(".fp3d-stage")?.getBoundingClientRect();
+                    this.closeCustomObject();
+                    this.onDeviceHold(entity, e.clientX - (stage?.left ?? 0), e.clientY - (stage?.top ?? 0));
+                  }}>${t("qm_light_controls")}</button>`
+                : nothing}
+            </dd>`)}
         </dl>` : nothing}
         <dl class="fp3d-object-rows">
           ${title !== model ? html`<dt>${t("furniture")}</dt><dd>${model}</dd>` : nothing}
@@ -6458,11 +6466,11 @@ export class Fp3dView3d extends LitElement {
     const stage = this.renderRoot.querySelector(".fp3d-stage") as HTMLElement | null;
     const w = stage?.clientWidth ?? 800;
     const h = stage?.clientHeight ?? 600;
-    const left = Math.max(8, Math.min(w - 240, m.x - 116));
+    const left = Math.max(8, Math.min(w - 272, m.x - 132));
     const top = Math.max(8, Math.min(h - 360, m.y - 170));
     return html`<div class="fp3d-menu-backdrop" @click=${() => !this._menuFresh && (this._menu = null)}></div>
       <fp3d-quick-menu
-        style="left:${left}px;top:${top}px;${this._menuFresh ? "pointer-events:none" : ""}"
+        style="left:${left}px;top:${top}px;--fp3d-menu-width:${w - 16}px;--fp3d-menu-height:${h - top - 8}px;${this._menuFresh ? "pointer-events:none" : ""}"
         ?low=${this._low}
         .hass=${this.hass}
         .entity=${m.entity}
@@ -6552,7 +6560,7 @@ export class Fp3dView3d extends LitElement {
     return true;
   }
 
-  private onDeviceTap(entityId: string, x = 0, y = 0): void {
+  private onDeviceTap(entityId: string, x = 0, y = 0, fromSwitch = false): void {
     // trail pins and lamps without a light are drawn, but nothing of Home Assistant stands behind them
     if (entityId.startsWith("trail:") || entityId.startsWith("lamp:")) return;
     if (entityId.startsWith(CUSTOM_OBJECT_TARGET)) return this.openCustomObject(entityId.slice(CUSTOM_OBJECT_TARGET.length));
@@ -6565,7 +6573,7 @@ export class Fp3dView3d extends LitElement {
       const f = this.building?.floors.flatMap((x) => x.furniture).find((x) => x.id === fid);
       if (!f) return;
       const ids = gangEntities(f);
-      if (ids.length === 1) return this.onDeviceTap(ids[0], x, y);
+      if (ids.length === 1) return this.onDeviceTap(ids[0], x, y, true);
       if (ids.length > 1) {
         this._gangMenu = { furnitureId: fid, x, y };
         return;
@@ -6611,8 +6619,8 @@ export class Fp3dView3d extends LitElement {
       return;
     }
     const kind = kindOf(entityId);
-    // blinds have no single on/off: a tap opens their quick menu (up, positions, stop, down); a camera shows its picture
-    if (kind === "cover" || kind === "camera") {
+    // a tap opens the light's controls, the blind's positions, or the camera's picture
+    if ((kind === "light" && !fromSwitch) || kind === "cover" || kind === "camera") {
       this._menu = { entity: entityId, x, y };
       return;
     }

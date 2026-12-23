@@ -85,6 +85,7 @@
         : null;
       const printerProgress = params.get("printer-progress");
       if (customPrinter) building = customPrinter.addDemoPrinter(building, { linkProgress: printerProgress !== "none" });
+      const ledLamp = params.has("led-lamp") && !params.has("empty");
       let revision = 1;
       // ?plans: further floor plans (the garden house, a holiday flat); the main plan is `building` above
       const EN_PLAN = { Gartenhaus: "Garden house", Ferienwohnung: "Holiday flat" };
@@ -193,6 +194,7 @@
               if (data.brightness_pct !== undefined) a.brightness = Math.round((data.brightness_pct / 100) * 255);
               if (data.color_temp_kelvin !== undefined) Object.assign(a, { color_temp_kelvin: data.color_temp_kelvin, color_mode: "color_temp" });
               if (data.rgb_color) Object.assign(a, { rgb_color: data.rgb_color, color_mode: "hs" });
+              if (data.effect !== undefined) a.effect = data.effect;
             } else if (service === "open_cover") {
               next.state = "open";
               a.current_position = 100;
@@ -426,6 +428,9 @@
         hass.states["binary_sensor.kueche_rauch"].state = "on";
         hass.states["weather.zuhause"].state = "rainy";
       }
+      if (ledLamp) Object.assign(hass.states["light.studio"].attributes, {
+        brightness: 18, color_mode: "hs", rgb_color: [255, 75, 38], effect_list: ["None", "Pulse"],
+      });
       let current = hass;
       await import("../custom_components/neonplan3d/frontend/neonplan3d.js");
       if (params.has("site")) {
