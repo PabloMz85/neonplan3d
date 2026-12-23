@@ -93,3 +93,7 @@ The Halloween collection contains 13 original models. In **Editor → Furniture*
 The user tested and approved all 13 Halloween models in the local preview.
 
 The open vehicle collection contains 15 original models, including city cars, a pickup, vans, three recreational vehicles and a utility trailer. In **Editor → Furniture**, search for **vehículos abiertos** or **open vehicles**. Models are stored in the plan when placed and can be assigned to parking spots from the furniture inspector.
+
+The user tested and approved all 15 vehicles in the local preview.
+
+The open pet collection contains 24 original models, including cat furniture, beds, litter boxes, feeding stations, cages, two aquariums and a terrarium. In **Editor → Furniture**, search for **mascotas abiertas** or **open pets**. The tanks can follow a linked Home Assistant light, and the automatic feeder can display a food level from a percentage sensor.
