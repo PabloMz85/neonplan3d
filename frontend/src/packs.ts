@@ -239,7 +239,7 @@ export type PackMotion = "curtain" | "screen";
 
 export function packMotion(type: string): PackMotion | null {
   if (!isPackType(type)) return null;
-  if (type.endsWith(":curtain_motor")) return "curtain";
+  if (type.endsWith(":curtain_motor") || type === "pack:plan:pablomz.open_arch_curtain") return "curtain";
   if (type.endsWith(":screen_roll")) return "screen";
   return null;
 }

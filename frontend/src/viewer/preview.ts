@@ -113,11 +113,12 @@ export function furniturePreview(item: PreviewItem, size = 180, packs?: Furnitur
   const edges = new LineSegments(lines.geometry(), new LineBasicMaterial({ vertexColors: true, color: new Color(brightness * 1.8, brightness * 1.8, brightness * 1.8) }));
   scene.add(mesh, edges);
 
-  // look from the front right, a little from above; fit the item's box into the picture
+  // Show ceiling pieces from the room below so recessed panels and fixtures are visible.
   const box = new Box3().setFromObject(mesh);
   const center = box.getCenter(new Vector3());
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
-  camera.position.copy(center).add(new Vector3(0.9, 0.75, 1.3).normalize().multiplyScalar(20));
+  const elevation = packItem(item.type)?.mount === "ceiling" ? -0.75 : 0.75;
+  camera.position.copy(center).add(new Vector3(0.9, elevation, 1.3).normalize().multiplyScalar(20));
   camera.lookAt(center);
   camera.updateMatrixWorld();
   // the camera looks at the centre: the corners' distances in view space give the picture's extent

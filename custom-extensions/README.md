@@ -101,3 +101,7 @@ The open pet collection contains 24 original models, including cat furniture, be
 The user tested and approved all 24 pet models in the local preview.
 
 The open fitness collection contains 32 original models, including cardio machines, free weights and racks, wall bars, mirrors, and four wellness cabins. In **Editor → Furniture**, search for **fitness abierto** or **open fitness**. Screens follow the playback state of a linked media player, and the cabin light and heater indicators follow independently linked Home Assistant entities.
+
+The user tested and approved all 32 fitness models in the local preview.
+
+The open architecture collection contains 38 original furnishings, including columns, beams, ceiling coffers, partitions, doors, niches, fireplaces, platforms, and window seats. In **Editor → Furniture**, search for **arquitectura abierta** or **open architecture**. Curtains, doors, and motorised skylights can follow a compatible cover or opening sensor, drawers can follow a contact sensor, and illuminated pieces can follow a linked Home Assistant light. The arch, bay window, niches and skylights are placeable models and need their openings configured separately in the plan.

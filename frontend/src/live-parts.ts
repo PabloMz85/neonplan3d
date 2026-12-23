@@ -17,6 +17,7 @@ export interface PartBind {
   kind: BindKind;
   /** "open": the edge it turns about (default left); "spin": the axis (default upright). */
   hinge?: "left" | "right" | "top" | "bottom";
+  /** "slide" follows depth by default, or width for axis x. */
   axis?: "x" | "y" | "z";
   amount?: number;
 }

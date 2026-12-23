@@ -2107,7 +2107,7 @@ function buildModel(buf: GeoBuffer, lines: LineBuffer, shadow: GeoBuffer, f: Fur
       if (item) {
         // a motorised curtain's fabric or a roll-down screen's cloth is drawn with its cover's state (pushPackMotion);
         // a pack's robot vacuum drives around as the viewer's robot (pushPackRobot), only its dock stays here (#645)
-        const motion = packMotion(f.type);
+        const motion = still ? null : packMotion(f.type);
         const own = motion ? (p: PackPart) => packMovingPart(motion, p) : isRobotVacuum(f.type) && !still ? packRobotPart : null;
         // turning fan blades are a model of their own the viewer turns (pushPackSpin, #1084); a picture keeps them
         // live parts (3.4) are models of their own too, moved by the viewer (pushPackLive); a picture keeps them
@@ -2394,7 +2394,7 @@ export function pushPackLamp(buf: GeoBuffer, item: PackItem, f: Pick<Furniture, 
  * drawn white: the viewer tints them. Null when the item has no such parts. A placed item's finish colours its doors
  * and fronts like the rest of it; their edges go to `lines`.
  */
-export function pushPackLive(buf: GeoBuffer, item: PackItem, w: number, d: number, h: number, key: string, placed: Pick<Furniture, "finish"> = {}, lines: LineBuffer = new LineBuffer()): { pivot: [number, number, number]; bind: PartBind; depth: number; rest: number } | null {
+export function pushPackLive(buf: GeoBuffer, item: PackItem, w: number, d: number, h: number, key: string, placed: Pick<Furniture, "finish"> = {}, lines: LineBuffer = new LineBuffer()): { pivot: [number, number, number]; bind: PartBind; slideSpan: number; rest: number } | null {
   const W = Math.max(MIN_SIZE, w);
   const D = Math.max(MIN_SIZE, d);
   const H = Math.max(0.005, h);
@@ -2420,7 +2420,7 @@ export function pushPackLive(buf: GeoBuffer, item: PackItem, w: number, d: numbe
   const b = new Builder(buf, lit ? new LineBuffer() : lines, (x, z) => [x - pivot[0], z - pivot[2]]);
   withFinish(placed, () => packModel(b, { ...item, size: [W, D, H], parts: lit ? parts.map((p) => ({ ...p, glow: true })) : parts }, W, D, H, -pivot[1], lit ? 0xffffff : null));
   // its own colour: what a status light or a glowing part shows while no entity is linked
-  return { pivot, bind, depth: D, rest: packColor(parts[0].color, false) ?? 0xffffff };
+  return { pivot, bind, slideSpan: bind.axis === "x" ? W : D, rest: packColor(parts[0].color, false) ?? 0xffffff };
 }
 
 /**
