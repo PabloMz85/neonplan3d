@@ -109,3 +109,7 @@ The open architecture collection contains 38 original furnishings, including col
 The user tested and approved all 38 architecture models in the local preview.
 
 The open garage and workshop collection contains 44 original models, including workbenches, storage, tools, appliances, two-wheelers, chargers, workshop lights, and parking accessories. In **Editor → Furniture**, search for **garaje abierto** or **open garage**. The enclosed printer uses the existing printing and progress links, the garage door opener follows a cover, and the parking signal has three independent light inputs. The ceiling lights and tripod work light can follow a linked Home Assistant light.
+
+The user tested and approved all 44 garage and workshop models in the local preview.
+
+The open utility collection contains 46 original models, including laundry furnishings, water and heating equipment, meter cabinets, home batteries, EV chargers, and network racks. In **Editor → Furniture**, search for **lavadero abierto** or **open utility**. Linked Home Assistant entities can drive the fans, level gauges, leak alarm, and equipment status indicators. The two damp-room fixtures follow linked lights.
