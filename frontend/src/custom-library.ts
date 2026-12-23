@@ -1,8 +1,9 @@
 import { printerModel } from "../../custom-extensions/printer.mjs";
 import { isCustomObject } from "./custom-object.ts";
+import { openFrames } from "./open-frames.ts";
 import { packType, type FurniturePack, type PackItem } from "./packs.ts";
 
-const models = [printerModel()];
+const models = [printerModel(), ...openFrames];
 const byType = new Map(models.map((item) => [packType("plan", item.id), item]));
 
 export const MAX_CUSTOM_PLAN_ITEMS = 80;

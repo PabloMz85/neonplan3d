@@ -75,3 +75,5 @@ The panel shows the current light level and offers power, brightness, custom col
 ## Open furniture catalog
 
 The public preview inventory contains 1,257 entries across 24 collections. These entries are the comparison inventory for original open models. Which entries are locked on a particular installation depends on its installed collections.
+
+The first collection contains 11 original frames: six portrait and landscape sizes, a square frame, a poster frame, a tabletop frame with artwork, and two digital frames. In **Editor → Furniture**, search for **marco abierto** or **open frame**. Placed frames are stored with the plan. The digital frames use NeonPlan's existing media entity linking.
