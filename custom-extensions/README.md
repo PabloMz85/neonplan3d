@@ -121,3 +121,7 @@ The open balcony and small-spaces collection contains 47 original models, includ
 The user tested and approved all 47 balcony and small-spaces models in the local preview.
 
 The open children's room collection contains 49 original models, including beds and cribs, toy storage, play structures, lamps, baby monitors and an air purifier. In **Editor → Furniture**, search for **infantil abierto** or **open kids**. Linked contacts move the wardrobe door and toy chest lid, and linked lights, device states and filter readings update the corresponding models. The baby monitors represent their devices and show a linked status.
+
+The user tested and approved all 49 children's room models in the local preview.
+
+The open dining and hallway collection contains 51 original models, including extendable tables, chairs, buffets, illuminated cabinets, hallway storage and lighting. In **Editor → Furniture**, search for **comedor abierto** or **recibidor abierto**. Linked entities can move the tables and cabinet doors, control the lighting, and show the parcel box lock and doorbell states.

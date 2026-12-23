@@ -77,6 +77,7 @@ export function bindValue(kind: BindKind, st: HassEntity | undefined): number {
   const state = String(st.state ?? "");
   if (kind === "blink") {
     if (BAD.test(state)) return -1;
+    if (st.entity_id.startsWith("lock.")) return state === "locked" ? 1 : 0;
     // a problem sensor that reports a problem
     if (st.attributes?.device_class === "problem" && state === "on") return -1;
     if (ON.test(state)) return 1;
