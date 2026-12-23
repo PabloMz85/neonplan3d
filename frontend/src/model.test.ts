@@ -72,13 +72,13 @@ test("lights placed as devices become lamps of their mount type", () => {
   assert.equal(normalizeBuilding(b).floors[0].furniture.length, 2);
 });
 
-test("the draft LED floor lamp becomes an uplight without changing its placement or links", () => {
+test("the draft LED floor lamp uses the round design without changing its placement or links", () => {
   const b = emptyBuilding();
   const floor = newFloor("eg", "EG", 0);
   const lamp = item("lamp_led_uplight", 1.4, 4.5, 1.85, { entity: "light.studio", power: null, rotation: 90 });
   floor.furniture = [lamp];
   b.floors = [floor];
-  assert.deepEqual(normalizeBuilding(b).floors[0].furniture, [{ ...lamp, type: "lamp_uplight" }]);
+  assert.deepEqual(normalizeBuilding(b).floors[0].furniture, [{ ...lamp, type: "lamp_floor", variant: "round" }]);
 });
 
 test("a light turned back into a device pin stays a pin", () => {

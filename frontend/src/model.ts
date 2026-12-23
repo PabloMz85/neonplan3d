@@ -2121,8 +2121,8 @@ export function normalizeBuilding(b: Building): Building {
     f.placements = f.placements.map((p) => ({ ...p, mount: p.mount ?? null, rotation: p.rotation ?? 0 }));
     f.furniture = f.furniture.map((m) => ({
       ...m,
-      // Plans saved while testing the 4.3.7 draft use the existing uplight.
-      type: m.type === "lamp_led_uplight" ? "lamp_uplight" : m.type,
+      // The bowl model from the 4.3.7 draft is now a design of the floor lamp.
+      ...(m.type === "lamp_led_uplight" ? { type: "lamp_floor", variant: "round" } : {}),
       entity: m.entity ?? null,
       power: m.power ?? null,
       ...(m.show_if && !m.show_if.entity ? { show_if: null } : {}),

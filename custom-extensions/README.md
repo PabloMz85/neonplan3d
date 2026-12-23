@@ -63,4 +63,6 @@ In a separate Home Assistant test instance, the printer inspector followed the j
 
 In the editor, link a Home Assistant light entity to any light fixture, including the existing **Floor lamp**. Tap a light fixture or its pin in 3D to open its controls directly, even from outside the room. A custom model linked to a light also has a **Light controls** button in its inspector.
 
+Select the floor lamp's **Design** field to choose a square shade or a round bowl. Existing lamps keep their classic shade until you change the design. The design belongs to the placed lamp, so changing it preserves its dimensions and linked entity.
+
 The panel shows the current light level and offers power, brightness, custom colours, presets, colour temperature and effects according to the linked entity's capabilities. To try it with simulated entities, open the preview with `?led-lamp&nopro&lang=es`.

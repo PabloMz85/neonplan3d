@@ -3061,7 +3061,7 @@ export class FloorplanViewer {
         panel: [H - 0.05, "ceiling"],
         pendant: [Math.max(0.5, H - h), "pendant"],
         fan: [Math.max(0.5, H - h), "pendant"],
-        floor: [base + h - 0.15, "omni"],
+        floor: d.variant === "round" ? [base + h, "up"] : [base + h - 0.15, "omni"],
         uplight: [base + h, "up"],
         table: [base + h - 0.1, "omni"],
         wall: [base + 0.1, "wall"],
@@ -4409,7 +4409,7 @@ export class FloorplanViewer {
         panel: Ht - 0.03,
         pendant: Math.max(0.4, Ht - h) + 0.08,
         fan: Math.max(0.5, Ht - Math.max(0.25, h)) + 0.02,
-        floor: base + h - 0.15,
+        floor: base + h - (d.variant === "round" ? 0 : 0.15),
         uplight: base + h,
         table: base + h - 0.09,
         wall: base + h / 2,
@@ -7302,11 +7302,47 @@ export function pushLampModel(
       cyl(r, base + h - 0.08, base + h - 0.01, LAMP_BODY, LAMP_BODY, 10);
       cyl(r * 0.8, base + h - 0.01, base + h, shadeCol, shadeCol, 10);
       break;
-    case "floor":
-      cyl(Math.max(0.1, r * 0.7), base, base + 0.03, LAMP_BODY, LAMP_BODY);
-      cyl(0.014, base + 0.03, base + h - 0.28, LAMP_BODY, LAMP_BODY, 6);
-      cyl(r, base + h - 0.3, base + h, shadeCol, shadeCol);
+    case "floor": {
+      if (d.variant === "round") {
+        const stem = 0x202126;
+        const ceramic = new Color(0xf1eee6);
+        const diffuser = new Color(shadeCol);
+        cyl(r * 0.7, base, base + h * 0.018, stem, stem);
+        cyl(Math.min(0.012, r * 0.08), base + h * 0.018, base + h * 0.887, stem, stem, 10);
+        cyl(r * 0.24, base + h * 0.87, base + h * 0.939, stem, stem, 16);
+        const profile = [[0.27, 0.934], [0.58, 0.945], [0.86, 0.964], [0.98, 0.984], [1, 1]];
+        const n = 24;
+        const point = (i: number, radius: number, height: number) => {
+          const a = i * Math.PI * 2 / n;
+          const [x, z] = L(Math.cos(a) * radius * w / 2, Math.sin(a) * radius * dd / 2);
+          return [x, base + h * height, z];
+        };
+        for (let i = 0; i < n; i++) {
+          for (let j = 1; j < profile.length; j++) {
+            const [r0, y0] = profile[j - 1];
+            const [r1, y1] = profile[j];
+            const a = point(i, r0, y0), b = point(i, r1, y1);
+            const c = point(i + 1, r1, y1), e = point(i + 1, r0, y0);
+            buf.tri(a, b, c, ceramic);
+            buf.tri(a, c, e, ceramic);
+          }
+          const outer = point(i, 1, 1), outerNext = point(i + 1, 1, 1);
+          const inner = point(i, 0.94, 1), innerNext = point(i + 1, 0.94, 1);
+          buf.tri(outer, inner, innerNext, ceramic);
+          buf.tri(outer, innerNext, outerNext, ceramic);
+          buf.tri(inner, [d.x, base + h * 0.95, d.z], innerNext, diffuser);
+        }
+        break;
+      }
+      const shadeHeight = Math.min(0.3, h * 0.3);
+      const rim = base + h - shadeHeight;
+      const foot = base + Math.min(0.03, h * 0.1);
+      cyl(Math.max(0.1, r * 0.7), base, foot, LAMP_BODY, LAMP_BODY);
+      cyl(Math.min(0.014, r * 0.4), foot, rim + shadeHeight * 0.08, LAMP_BODY, LAMP_BODY, 6);
+      if (d.variant === "square") box(-w / 2, w / 2, -dd / 2, dd / 2, rim, base + h, shadeCol);
+      else cyl(r, rim, base + h, shadeCol, shadeCol);
       break;
+    }
     case "table":
       cyl(Math.max(0.05, r * 0.55), base, base + 0.03, LAMP_BODY, LAMP_BODY);
       cyl(0.012, base + 0.03, base + h - 0.16, LAMP_BODY, LAMP_BODY, 6);

@@ -11313,7 +11313,7 @@ export class Fp3dEditor extends LitElement {
       return svg`<g data-furniture=${f.id} class=${`fp3d-furn${sel || member ? " fp3d-furn-sel" : ""}${lit ? " fp3d-furn-lit" : ""}${f.show_if?.entity && !furnitureShown(this.hass, f) ? " fp3d-furn-away" : ""}${(ENERGY_DEVICES as readonly string[]).includes(f.type) ? " fp3d-energy-item" : ""}`}>
         <g transform="translate(${cx} ${cy}) rotate(${f.rotation}) scale(${f.mirror ? -k : k} ${k})">
           <rect class="fp3d-furn-body" x=${-f.w / 2} y=${-f.d / 2} width=${f.w} height=${f.d} />
-          <g class="fp3d-furn-sym">${furnitureSymbol(f.type, f.w, f.d)}</g>
+          <g class="fp3d-furn-sym">${furnitureSymbol(f.type, f.w, f.d, f.variant)}</g>
           <line class="fp3d-furn-front" x1=${-f.w / 2} y1=${f.d / 2} x2=${f.w / 2} y2=${f.d / 2} />
         </g>
         ${big ? svg`<text x=${cx} y=${cy + 4}>${furnitureName(this.hass, f.type)}</text>` : nothing}
@@ -12796,6 +12796,17 @@ export class Fp3dEditor extends LitElement {
                 )}
               </select></label
             >
+          </div>`
+        : nothing}
+      ${f.type === "lamp_floor"
+        ? html`<div class="fp3d-form">
+            <label class="fp3d-field fp3d-wide">${this.t("floor_lamp_design")}
+              <select ?disabled=${!admin} @change=${(e: Event) => this.updateFurniture({ variant: (e.target as HTMLSelectElement).value || null })}>
+                <option value="" ?selected=${f.variant !== "square" && f.variant !== "round"}>${this.t("floor_lamp_classic")}</option>
+                <option value="square" ?selected=${f.variant === "square"}>${this.t("floor_lamp_square")}</option>
+                <option value="round" ?selected=${f.variant === "round"}>${this.t("floor_lamp_round")}</option>
+              </select>
+            </label>
           </div>`
         : nothing}
       ${f.type === "lamp_pendant"
